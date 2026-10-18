@@ -246,8 +246,8 @@ yia_ui_draw(&ui, root);
 
 - z 越大越靠前，宿主用深度缓冲保证高 z 覆盖低 z；同 z 内保持提交顺序；
 - 节点回调里继续使用 `draw_*`，节点自动设置 layer/alpha/offset；
-- `yia_ui_animate()` 支持 alpha / offset_x / offset_y，缓动 `LINEAR / OUT_CUBIC / IN_OUT_CUBIC / OUT_BACK`；
-- `yia_ui_show()` 提供 fade + 8px 滑入；
+- `yia_ui_animate()` 支持 alpha / offset_x / offset_y / scale，缓动 `LINEAR / OUT_CUBIC / IN_OUT_CUBIC / OUT_BACK`；
+- `yia_ui_show()` 提供 fade + 8px 滑入 + 0.96→1 缩放；
 - `yia_ui_click()` 从高 z 向下命中；`yia_ui_pointer()` 维护按下/抬起状态，只有同一节点按下并抬起才触发 click；类型化工厂：panel/label/button/image，自定义用 `yia_ui_node_new()`。
 
 新 UI 挂到更高 z 即可被已有 UI 正确遮挡，不需要手工判断 `help_open`。

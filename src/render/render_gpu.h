@@ -37,6 +37,7 @@ void render_gpu_set_text_atlas(struct render_context* context, SDL_GPUTexture* a
 void render_gpu_set_layer(struct render_context* context, float z);
 void render_gpu_set_ui_alpha(struct render_context* context, float alpha);
 void render_gpu_set_ui_offset(struct render_context* context, float dx, float dy);
+void render_gpu_set_ui_scale(struct render_context* context, float scale);
 
 /* ---------- 绘制原语（begin_frame 与 end_frame 之间调用） ---------- */
 

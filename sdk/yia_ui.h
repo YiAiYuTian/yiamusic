@@ -45,7 +45,8 @@ typedef enum yia_ui_prop
 {
     YIA_UI_PROP_ALPHA = 0,
     YIA_UI_PROP_OFFSET_X,
-    YIA_UI_PROP_OFFSET_Y
+    YIA_UI_PROP_OFFSET_Y,
+    YIA_UI_PROP_SCALE
 } yia_ui_prop;
 
 typedef struct yia_ui_anim
@@ -68,6 +69,7 @@ struct yia_ui_node
     float x, y, w, h;
     float alpha;
     float offset_x, offset_y;
+    float scale;
 
     yia_ui_draw_fn draw;
     yia_ui_click_fn on_click;
@@ -100,6 +102,7 @@ static inline yia_ui_node* yia_ui_node_new(yia_ui_context* ctx, int z,
     n->z = z;
     n->visible = 1;
     n->alpha = 1.0f;
+    n->scale = 1.0f;
     n->draw = draw;
     n->user = user;
     return n;
@@ -216,7 +219,8 @@ static inline void yia_ui_animate(yia_ui_context* ctx, yia_ui_node* node, int pr
     memset(a, 0, sizeof(*a));
     a->prop = prop;
     a->from = (prop == YIA_UI_PROP_ALPHA) ? node->alpha
-             : (prop == YIA_UI_PROP_OFFSET_X) ? node->offset_x : node->offset_y;
+             : (prop == YIA_UI_PROP_OFFSET_X) ? node->offset_x
+             : (prop == YIA_UI_PROP_OFFSET_Y) ? node->offset_y : node->scale;
     a->to = to;
     a->duration = duration;
     a->delay = delay;
@@ -248,7 +252,8 @@ static inline void yia_ui_update(yia_ui_context* ctx, yia_ui_node* node, float d
             float value = a->from + (a->to - a->from) * k;
             if (a->prop == YIA_UI_PROP_ALPHA) node->alpha = value;
             else if (a->prop == YIA_UI_PROP_OFFSET_X) node->offset_x = value;
-            else node->offset_y = value;
+            else if (a->prop == YIA_UI_PROP_OFFSET_Y) node->offset_y = value;
+            else node->scale = value;
         }
         if (a->elapsed >= a->duration && a->delay <= 0.0f)
         {
@@ -283,13 +288,16 @@ static inline void yia_ui_show(yia_ui_context* ctx, yia_ui_node* node, int visib
         {
             node->alpha = 0.0f;
             node->offset_y = 8.0f;
+            node->scale = 0.96f;
             yia_ui_animate(ctx, node, YIA_UI_PROP_ALPHA, 1.0f, 0.18f, 0.0f, YIA_UI_EASE_OUT_CUBIC);
             yia_ui_animate(ctx, node, YIA_UI_PROP_OFFSET_Y, 0.0f, 0.18f, 0.0f, YIA_UI_EASE_OUT_CUBIC);
+            yia_ui_animate(ctx, node, YIA_UI_PROP_SCALE, 1.0f, 0.20f, 0.0f, YIA_UI_EASE_OUT_BACK);
         }
         else
         {
             node->alpha = 1.0f;
             node->offset_y = 0.0f;
+            node->scale = 1.0f;
         }
     }
     else
@@ -325,12 +333,14 @@ static inline void yia_ui_draw_node(yia_ui_context* ctx, yia_ui_node* node)
     ctx->api->set_layer(ctx->host, (float)node->z / 1000.0f);
     ctx->api->set_ui_alpha(ctx->host, node->alpha);
     ctx->api->set_ui_offset(ctx->host, node->offset_x, node->offset_y);
+    ctx->api->set_ui_scale(ctx->host, node->scale);
     if (node->draw != NULL)
     {
         node->draw(ctx, node, node->user);
     }
     ctx->api->set_ui_alpha(ctx->host, 1.0f);
     ctx->api->set_ui_offset(ctx->host, 0.0f, 0.0f);
+    ctx->api->set_ui_scale(ctx->host, 1.0f);
 
     float min_z = -1e9f;
     for (;;)

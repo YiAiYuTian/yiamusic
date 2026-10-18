@@ -125,6 +125,7 @@ struct render_context
     float layer_z;            /* 当前 UI 层 0..1，越大越靠前 */
     float ui_alpha;           /* 节点整体透明度 */
     float ui_dx, ui_dy;       /* 节点整体偏移（像素） */
+    float ui_scale;           /* 节点整体缩放，围绕窗口中心 */
 
     /* 批次溢出统计（本帧丢弃的顶点数，end_frame 限流告警后清零） */
     Uint64 color_drop_vertices;
@@ -585,6 +586,7 @@ struct render_context* render_gpu_create(SDL_Window* window)
     context->ui_alpha = 1.0f;
     context->ui_dx = 0.0f;
     context->ui_dy = 0.0f;
+    context->ui_scale = 1.0f;
 
     SDL_GPUBufferCreateInfo plugin_buffer_info;
     SDL_zero(plugin_buffer_info);
@@ -812,6 +814,14 @@ void render_gpu_set_ui_offset(struct render_context* context, float dx, float dy
     {
         context->ui_dx = dx;
         context->ui_dy = dy;
+    }
+}
+
+void render_gpu_set_ui_scale(struct render_context* context, float scale)
+{
+    if (context != NULL)
+    {
+        context->ui_scale = SDL_clamp(scale, 0.1f, 4.0f);
     }
 }
 
@@ -1362,8 +1372,10 @@ static int text_batch_has_room(struct render_context* context, int vertices)
 static void push_color_vertex(struct render_context* context, float x, float y, SDL_FColor color)
 {
     float* out = context->color_map + (size_t)context->color_vertex_count * COLOR_VERTEX_FLOATS;
-    out[0] = x + context->ui_dx;
-    out[1] = y + context->ui_dy;
+    float cx = (float)context->width * 0.5f;
+    float cy = (float)context->height * 0.5f;
+    out[0] = cx + (x + context->ui_dx - cx) * context->ui_scale;
+    out[1] = cy + (y + context->ui_dy - cy) * context->ui_scale;
     out[2] = context->layer_z;
     out[3] = color.r;
     out[4] = color.g;
@@ -1376,8 +1388,10 @@ static void push_text_vertex(struct render_context* context, float x, float y, S
                              float u, float v, float layer)
 {
     float* out = context->text_map + (size_t)context->text_vertex_count * TEXT_VERTEX_FLOATS;
-    out[0] = x + context->ui_dx;
-    out[1] = y + context->ui_dy;
+    float cx = (float)context->width * 0.5f;
+    float cy = (float)context->height * 0.5f;
+    out[0] = cx + (x + context->ui_dx - cx) * context->ui_scale;
+    out[1] = cy + (y + context->ui_dy - cy) * context->ui_scale;
     out[2] = context->layer_z;
     out[3] = color.r;
     out[4] = color.g;

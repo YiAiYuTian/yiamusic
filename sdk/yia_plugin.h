@@ -654,6 +654,7 @@ typedef struct yia_host_api
     void (*set_layer)(void* host, float z);
     void (*set_ui_alpha)(void* host, float alpha);
     void (*set_ui_offset)(void* host, float dx, float dy);
+    void (*set_ui_scale)(void* host, float scale);
 } yia_host_api;
 
 /* ============================================================
