@@ -26,6 +26,8 @@ typedef struct yia_ui_context
 {
     const yia_host_api* api;
     void* host;
+    yia_ui_node* pressed;
+    yia_ui_node* focused;
 } yia_ui_context;
 
 typedef void (*yia_ui_draw_fn)(yia_ui_context* ctx, yia_ui_node* node, void* user);
@@ -417,6 +419,35 @@ static inline int yia_ui_click(yia_ui_context* ctx, yia_ui_node* root, float x, 
     return 0;
 }
 
+/* 指针状态机：按下记录命中节点，抬起时同一节点才触发 click。
+   调用方每帧把宿主鼠标的 pressed/released 传进来即可。 */
+static inline int yia_ui_pointer(yia_ui_context* ctx, yia_ui_node* root,
+                                 float x, float y, int pressed, int released)
+{
+    if (ctx == NULL || root == NULL)
+    {
+        return 0;
+    }
+    if (pressed)
+    {
+        ctx->pressed = yia_ui_hit(root, x, y);
+        ctx->focused = ctx->pressed;
+        return ctx->pressed != NULL;
+    }
+    if (released && ctx->pressed != NULL)
+    {
+        yia_ui_node* hit = yia_ui_hit(root, x, y);
+        yia_ui_node* was = ctx->pressed;
+        ctx->pressed = NULL;
+        if (hit == was && was->on_click != NULL)
+        {
+            was->on_click(ctx, was, was->click_user);
+            return 1;
+        }
+    }
+    return 0;
+}
+
 /* ---------- 类型化工厂 ---------- */
 
 typedef struct yia_ui_label_data
@@ -482,6 +513,8 @@ static inline yia_ui_node* yia_ui_create_label(yia_ui_context* ctx, int z,
     return node;
 }
 
+static inline void yia_ui_free_panel(yia_ui_context* ctx, void* user);
+
 typedef struct yia_ui_panel_data
 {
     float radius;
@@ -524,6 +557,7 @@ static inline yia_ui_node* yia_ui_create_panel(yia_ui_context* ctx, int z,
     d->radius = radius;
     memcpy(d->color, color, sizeof(d->color));
     node->user = d;
+    node->free_user = yia_ui_free_panel;
     yia_ui_set_rect(node, x, y, w, h);
     return node;
 }
