@@ -154,6 +154,10 @@ struct app_context
     void* album_texture;
     int album_texture_w;
     int album_texture_h;
+    void* album_texture_pending_destroy;
+    unsigned char* album_pending_rgba;
+    int album_pending_w;
+    int album_pending_h;
 
     float volume;
     float volume_before_mute;    /* 静音前的音量（-1 表示无记录） */

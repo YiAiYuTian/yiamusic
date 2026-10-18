@@ -113,6 +113,17 @@ void app_destroy(struct app_context* app)
         render_gpu_destroy_texture(app->renderer, (SDL_GPUTexture*)app->album_texture);
         app->album_texture = NULL;
     }
+    if (app->album_texture_pending_destroy != NULL)
+    {
+        render_gpu_destroy_texture(app->renderer,
+                                   (SDL_GPUTexture*)app->album_texture_pending_destroy);
+        app->album_texture_pending_destroy = NULL;
+    }
+    if (app->album_pending_rgba != NULL)
+    {
+        yia_free(app->album_pending_rgba);
+        app->album_pending_rgba = NULL;
+    }
     /* 插件纹理兜底清理（插件未释放的残留，退出时统一销毁） */
     while (app->live_textures != NULL)
     {
@@ -273,11 +284,6 @@ static int collect_initial_tracks(struct app_context* app, int argc, char** argv
             char saved_path[YIA_UTILS_MAX_PATH];
             SDL_snprintf(saved_path, sizeof(saved_path), "%syiamusic_playlist.m3u8", base_path);
             SDL_PathInfo info;
-            if (!(SDL_GetPathInfo(saved_path, &info) && info.type == SDL_PATHTYPE_FILE))
-            {
-                /* 兼容旧文件名，下次 S 会写成 yiamusic_playlist.m3u8 */
-                SDL_snprintf(saved_path, sizeof(saved_path), "%splaylist.m3u8", base_path);
-            }
             if (SDL_GetPathInfo(saved_path, &info) && info.type == SDL_PATHTYPE_FILE)
             {
                 app_add_m3u8(app, saved_path);
@@ -1131,22 +1137,60 @@ void app_load_track(struct app_context* app, int index, int autoplay)
     maybe_preload_next(app);
 }
 
-/* 从解码器提取内嵌封面并重建 GPU 纹理（手动切歌 / 无缝接歌共用） */
+/* 从解码器提取内嵌封面；GPU 纹理延迟到下一帧开始前创建（渲染中被回调时不能建纹理） */
 static void refresh_album_art(struct app_context* app, const struct audio_decoder* decoder)
 {
     if (app->album_texture != NULL)
     {
-        render_gpu_destroy_texture(app->renderer, (SDL_GPUTexture*)app->album_texture);
+        app->album_texture_pending_destroy = app->album_texture;
         app->album_texture = NULL;
+        app->album_texture_w = 0;
+        app->album_texture_h = 0;
     }
+    if (app->album_pending_rgba != NULL)
+    {
+        yia_free(app->album_pending_rgba);
+        app->album_pending_rgba = NULL;
+    }
+
     int art_w = 0;
     int art_h = 0;
     const unsigned char* rgba = audio_decoder_load_album_art(decoder, &art_w, &art_h);
-    if (rgba != NULL)
+    if (rgba != NULL && art_w > 0 && art_h > 0)
     {
-        app->album_texture = render_gpu_create_color_texture(app->renderer, art_w, art_h, rgba);
-        app->album_texture_w = art_w;
-        app->album_texture_h = art_h;
+        size_t bytes = (size_t)art_w * (size_t)art_h * 4u;
+        unsigned char* copy = (unsigned char*)yia_malloc(bytes);
+        if (copy != NULL)
+        {
+            SDL_memcpy(copy, rgba, bytes);
+            app->album_pending_rgba = copy;
+            app->album_pending_w = art_w;
+            app->album_pending_h = art_h;
+        }
+    }
+}
+
+/* 在帧开始、命令缓冲获取前应用封面纹理，避免在渲染回调里创建 GPU 纹理失败 */
+static void apply_pending_album_art(struct app_context* app)
+{
+    if (app->album_texture_pending_destroy != NULL)
+    {
+        render_gpu_destroy_texture(app->renderer,
+                                   (SDL_GPUTexture*)app->album_texture_pending_destroy);
+        app->album_texture_pending_destroy = NULL;
+    }
+    if (app->album_pending_rgba != NULL)
+    {
+        app->album_texture = render_gpu_create_color_texture(
+            app->renderer, app->album_pending_w, app->album_pending_h,
+            app->album_pending_rgba);
+        if (app->album_texture != NULL)
+        {
+            app->album_texture_w = app->album_pending_w;
+            app->album_texture_h = app->album_pending_h;
+        }
+        yia_free(app->album_pending_rgba);
+        app->album_pending_rgba = NULL;
     }
 }
 
@@ -3156,6 +3200,7 @@ void app_run(struct app_context* app)
 
         /* ---- 渲染 ---- */
         update_background_transition(app, delta);
+        apply_pending_album_art(app);
         if (render_gpu_begin_frame(app->renderer, now, audio_fft_get_energy(app->fft)) == 0)
         {
             /* 背景层：clear 后、频谱/UI 前 */

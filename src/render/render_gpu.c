@@ -561,6 +561,7 @@ struct render_context* render_gpu_create(SDL_Window* window)
 
     context->frame_texture_quad_count = 0;
     context->frame_texture = NULL;
+    context->frame_texture = NULL;
     context->background_enabled = 1;
     context->background_rgb[0] = 0.016f;
     context->background_rgb[1] = 0.018f;
@@ -886,6 +887,7 @@ int render_gpu_begin_frame(struct render_context* context, double time_seconds, 
     context->color_vertex_count = 0;
     context->text_vertex_count = 0;
     context->frame_texture_quad_count = 0;
+    context->frame_texture = NULL;
     context->plugin_item_count = 0;
     context->shader_quad_count = 0;
 
@@ -1949,6 +1951,7 @@ void render_gpu_destroy_texture(struct render_context* context, SDL_GPUTexture* 
 {
     if (context != NULL && texture != NULL)
     {
+        SDL_WaitForGPUIdle(context->device);
         SDL_ReleaseGPUTexture(context->device, texture);
     }
 }
