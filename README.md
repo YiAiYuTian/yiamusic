@@ -114,9 +114,9 @@ Runtime packages only — no SDK/docs inside.
 
 Output goes to `dist/` (ignored by git):
 
-- `yiamusic-<version>.zip` — Windows: exe, all runtime DLLs, `plugins/builtin_ui.dll`, `music/`,
+- `yiamusic-<version>-windows.zip` — Windows: exe, all runtime DLLs, `plugins/builtin_ui.dll`, `music/`,
   `yiamusic.ini`, README/LICENSE, VS 2026 VC runtime and third-party licenses.
-- `yiamusic-<version>-linux-<arch>.tar.gz` — Linux runtime with `builtin_ui.so`, `music/`, config,
+- `yiamusic-<version>-linux-<arch>.tar.gz` — Linux runtime (same flat layout as Windows: `yiamusic`, `libyiacore.so`, `plugins/`, `music/`, config,
   license notices.
 
 `dist/` and `build/` are generated; do not commit them.

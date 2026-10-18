@@ -32,11 +32,11 @@ ctest --test-dir "$BUILD" --output-on-failure
 
 echo "==> install runtime"
 rm -rf "$STAGE"
-cmake --install "$BUILD" --prefix "$STAGE/runtime" --component runtime
+cmake --install "$BUILD" --prefix "$STAGE/runtime/yiamusic" --component runtime
 mkdir -p "$OUT"
 
 echo "==> 运行时 tar.gz"
-tar -C "$STAGE/runtime" -czf "$OUT/yiamusic-${VERSION}-linux-${ARCH}.tar.gz" .
+tar -C "$STAGE/runtime" -czf "$OUT/yiamusic-${VERSION}-linux-${ARCH}.tar.gz" yiamusic
 
 echo
 echo "完成，产物："

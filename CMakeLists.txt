@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.24)
 
+if(POLICY CMP0177)
+    cmake_policy(SET CMP0177 NEW)   # install(DESTINATION ".") 统一归一化
+endif()
+
 project(yiamusic
     VERSION 1.1.1
     DESCRIPTION "yiamusic - SDL3 GPU / FFmpeg / SDL3_ttf 极简音乐播放器"
@@ -350,19 +354,18 @@ if(WIN32)
     set(YIA_RUNTIME_DIR "bin")
     set(YIA_PLUGIN_DIR "bin/plugins")
 else()
-    set(YIA_RUNTIME_DIR "lib/yiamusic")
-    set(YIA_PLUGIN_DIR "lib/yiamusic/plugins")
+    # Linux 运行时与 Windows 一样是扁平目录：yiamusic + libyiacore.so + plugins/
+    set(YIA_RUNTIME_DIR ".")
+    set(YIA_PLUGIN_DIR "plugins")
 endif()
 set(YIA_DEV_PREFIX "plugin-dev")
 
 install(TARGETS yiamusic yiacore
-    RUNTIME DESTINATION "${YIA_RUNTIME_DIR}"
-    LIBRARY DESTINATION "${YIA_RUNTIME_DIR}"
-    COMPONENT runtime)
+    RUNTIME DESTINATION "${YIA_RUNTIME_DIR}" COMPONENT runtime
+    LIBRARY DESTINATION "${YIA_RUNTIME_DIR}" COMPONENT runtime)
 install(TARGETS builtin_ui
-    RUNTIME DESTINATION "${YIA_PLUGIN_DIR}"
-    LIBRARY DESTINATION "${YIA_PLUGIN_DIR}"
-    COMPONENT runtime)
+    RUNTIME DESTINATION "${YIA_PLUGIN_DIR}" COMPONENT runtime
+    LIBRARY DESTINATION "${YIA_PLUGIN_DIR}" COMPONENT runtime)
 install(FILES README.md yiamusic.ini LICENSE
     DESTINATION "${YIA_RUNTIME_DIR}"
     COMPONENT runtime)
@@ -373,15 +376,6 @@ install(FILES docs/MUSIC_README.txt
 if(UNIX)
     install(FILES licenses/LINUX-THIRD-PARTY.txt
         DESTINATION "${YIA_RUNTIME_DIR}/licenses"
-        COMPONENT runtime)
-endif()
-
-if(UNIX)
-    # /usr/bin/yiamusic -> ../lib/yiamusic/yiamusic（安装前缀为 /usr 时即标准路径）
-    install(CODE
-        "file(MAKE_DIRECTORY \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin\")
-         file(CREATE_LINK \"../${YIA_RUNTIME_DIR}/yiamusic\"
-              \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/bin/yiamusic\" SYMBOLIC)"
         COMPONENT runtime)
 endif()
 

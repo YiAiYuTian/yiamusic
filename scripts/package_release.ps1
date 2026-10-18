@@ -14,7 +14,7 @@
 #        vcruntime140 / vcruntime140_1 / msvcp140（/MD 动态 CRT，取自 System32）
 #        licenses/（第三方版权 + 组件清单 + Microsoft 运行时说明）
 #        项目根 LICENSE*（若存在；不存在则放一份说明占位）
-#   3. 压缩为 build/release_pkg/yiamusic-<版本>.zip 并校验
+#   3. 压缩为 dist/yiamusic-<版本>-windows.zip 并校验
 #   4. -Verify：解压到干净目录、静音启动、检查日志无 ERROR 后退出
 #   5. 输出打包清单
 
@@ -53,10 +53,20 @@ $Copied = @()
 Get-ChildItem $Rel -File | Where-Object {
     $_.Extension -in '.exe', '.dll' -and
     $_.Name -notin @('logger_demo.exe', 'yia_tests.exe', 'shader_compile.exe',
-                     'builtin_ui.dll', 'hello_plugin.dll')
+                     'builtin_ui.dll', 'hello_plugin.dll', 'd3dcompiler_47.dll')
 } | ForEach-Object {
     Copy-Item $_.FullName (Join-Path $PkgDir $_.Name)
     $Copied += $_.Name
+}
+
+# d3dcompiler 优先取 Windows SDK redist，其次用构建目录的副本
+$D3DSdk = 'C:\Program Files (x86)\Windows Kits\10\Redist\D3D\x64\d3dcompiler_47.dll'
+$D3DSrc = if (Test-Path $D3DSdk) { $D3DSdk } else { Join-Path $Rel 'd3dcompiler_47.dll' }
+if (Test-Path $D3DSrc) {
+    Copy-Item $D3DSrc (Join-Path $PkgDir 'd3dcompiler_47.dll')
+    $Copied += 'd3dcompiler_47.dll'
+} else {
+    Write-Warning "缺少 d3dcompiler_47.dll（Windows SDK redist 或构建目录）"
 }
 
 # ---------- 3. plugins/（插件 DLL） ----------
@@ -142,20 +152,7 @@ $Manifest = @(
 Set-Content -Path (Join-Path $LicDir 'COMPONENTS.txt') -Value $Manifest -Encoding UTF8
 $Copied += 'licenses\COMPONENTS.txt'
 
-$MsNotice = @(
-    'Microsoft redistributable components',
-    '',
-    'vcruntime140.dll, vcruntime140_1.dll, msvcp140.dll',
-    'and d3dcompiler_47.dll are Microsoft redistributable components.',
-    'They are not covered by the yiamusic MIT license; their use and',
-    'redistribution are governed by the Microsoft Visual Studio license terms:',
-    'https://visualstudio.microsoft.com/license-terms/',
-    '',
-    'These files are copied unmodified from the Visual Studio 2026 redistributable',
-    '(14.51.36231, x64 Microsoft.VC145.CRT). This notice is not a substitute for',
-    'the Microsoft license terms.'
-)
-Set-Content -Path (Join-Path $LicDir 'microsoft-runtime-NOTICE.txt') -Value $MsNotice -Encoding UTF8
+Copy-Item (Join-Path $Root 'licenses\microsoft-runtime-NOTICE.txt') (Join-Path $LicDir 'microsoft-runtime-NOTICE.txt')
 $Copied += 'licenses\microsoft-runtime-NOTICE.txt'
 
 # ---------- 7. 项目自带许可（LICENSE*） ----------
@@ -205,7 +202,7 @@ if (!$ver) {
 }
 $DistDir = Join-Path $Root 'dist'
 New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
-$Zip = Join-Path $DistDir ("yiamusic-" + $ver + '.zip')
+$Zip = Join-Path $DistDir ("yiamusic-" + $ver + '-windows.zip')
 Compress-Archive -Path $PkgDir -DestinationPath $Zip -CompressionLevel Optimal -Force
 
 # ---------- 9. 校验与清单 ----------

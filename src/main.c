@@ -1,5 +1,10 @@
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L   /* readlink */
+#endif
+
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -8,6 +13,7 @@
 #include <windows.h>
 #else
 #include <dlfcn.h>
+#include <unistd.h>
 #endif
 
 /*
@@ -75,7 +81,26 @@ static int launcher_main(int argc, char** argv)
 #ifdef _WIN32
     HMODULE core = LoadLibraryA("yiacore.dll");
 #else
-    void* core = dlopen("libyiacore.so", RTLD_NOW | RTLD_LOCAL);
+    /* 先按可执行文件所在目录找 libyiacore.so（扁平发布包：yiamusic 与 .so 同级） */
+    void* core = NULL;
+    char exe_path[4096];
+    ssize_t exe_len = readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1);
+    if (exe_len > 0)
+    {
+        exe_path[exe_len] = '\0';
+        char* slash = strrchr(exe_path, '/');
+        if (slash != NULL)
+        {
+            *slash = '\0';
+            char core_path[4200];
+            snprintf(core_path, sizeof(core_path), "%s/libyiacore.so", exe_path);
+            core = dlopen(core_path, RTLD_NOW | RTLD_LOCAL);
+        }
+    }
+    if (core == NULL)
+    {
+        core = dlopen("libyiacore.so", RTLD_NOW | RTLD_LOCAL);
+    }
     if (core == NULL)
     {
         core = dlopen("./libyiacore.so", RTLD_NOW | RTLD_LOCAL);
