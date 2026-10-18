@@ -400,10 +400,15 @@ static void test_ui_nodes(void)
                                             "ok", 12.0f, 4.0f,
                                             color, color, color,
                                             ui_test_click_cb, NULL);
-    CHECK(low != NULL && high != NULL && btn != NULL);
+    yia_ui_node* btn2 = yia_ui_create_button(&ctx, 810, 10.0f, 50.0f, 80.0f, 30.0f,
+                                            "two", 12.0f, 4.0f,
+                                            color, color, color,
+                                            ui_test_click_cb, NULL);
+    CHECK(low != NULL && high != NULL && btn != NULL && btn2 != NULL);
     yia_ui_add_child(root, low);
     yia_ui_add_child(root, high);
     yia_ui_add_child(root, btn);
+    yia_ui_add_child(root, btn2);
 
     CHECK(yia_ui_hit(root, 20.0f, 20.0f) == btn);
 
@@ -411,6 +416,10 @@ static void test_ui_nodes(void)
     CHECK(yia_ui_pointer(&ctx, root, 20.0f, 20.0f, 1, 0) == 1);
     CHECK(yia_ui_pointer(&ctx, root, 20.0f, 20.0f, 0, 1) == 1);
     CHECK(g_ui_test_clicked == 1);
+
+    ctx.focused = btn;
+    CHECK(yia_ui_focus_next(&ctx, root, 1) == btn2);
+    CHECK(yia_ui_focus_next(&ctx, root, -1) == btn);
 
     yia_ui_animate(&ctx, high, YIA_UI_PROP_SCALE, 0.5f, 1.0f, 0.0f, YIA_UI_EASE_LINEAR);
     yia_ui_update(&ctx, root, 0.5f);

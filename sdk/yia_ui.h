@@ -66,6 +66,7 @@ struct yia_ui_node
     int z;
     int visible;
     int modal;
+    int focusable;
     float x, y, w, h;
     float alpha;
     float offset_x, offset_y;
@@ -458,6 +459,50 @@ static inline int yia_ui_pointer(yia_ui_context* ctx, yia_ui_node* root,
     return 0;
 }
 
+static inline void yia_ui_collect_focus(yia_ui_node* node, yia_ui_node** out, int* count, int max)
+{
+    if (node == NULL || !node->visible || *count >= max)
+    {
+        return;
+    }
+    if (node->focusable)
+    {
+        out[(*count)++] = node;
+    }
+    for (yia_ui_node* c = node->first_child; c != NULL; c = c->next_sibling)
+    {
+        yia_ui_collect_focus(c, out, count, max);
+    }
+}
+
+static inline yia_ui_node* yia_ui_focus_next(yia_ui_context* ctx, yia_ui_node* root, int dir)
+{
+    if (ctx == NULL || root == NULL)
+    {
+        return NULL;
+    }
+    yia_ui_node* list[64];
+    int count = 0;
+    yia_ui_collect_focus(root, list, &count, 64);
+    if (count == 0)
+    {
+        ctx->focused = NULL;
+        return NULL;
+    }
+    int current = -1;
+    for (int i = 0; i < count; i++)
+    {
+        if (list[i] == ctx->focused)
+        {
+            current = i;
+            break;
+        }
+    }
+    int next = (current < 0) ? (dir >= 0 ? 0 : count - 1)
+                             : (current + (dir >= 0 ? 1 : -1) + count) % count;
+    ctx->focused = list[next];
+    return ctx->focused;
+}
 /* ---------- 类型化工厂 ---------- */
 
 typedef struct yia_ui_label_data
@@ -660,6 +705,7 @@ static inline yia_ui_node* yia_ui_create_button(yia_ui_context* ctx, int z,
     node->click_user = user;
     node->on_click = on_click;
     node->free_user = yia_ui_free_button;
+    node->focusable = 1;
     yia_ui_set_rect(node, x, y, w, h);
     return node;
 }
