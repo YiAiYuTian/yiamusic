@@ -28,21 +28,22 @@
 
 ## 界面预览
 
-| 主界面（warm） | 主界面（midnight） |
+| 主界面（暖砂 warm，深色） | 主界面（水墨 ink，浅色） |
 |---|---|
-| ![warm](docs/images/main.png) | ![midnight](docs/images/midnight.png) |
+| ![warm](docs/images/main.png) | ![ink](docs/images/theme-ink.png) |
 
 ### 主题（`C` 键循环 / ini `theme = ...`）
 
-| 暖砂 warm | 午夜 midnight | 青黛 teal |
+| 暖砂 warm（深色） | 水墨 ink（浅色） | 青瓷 celadon（浅色） |
 |---|---|---|
-| ![warm](docs/images/main.png) | ![midnight](docs/images/midnight.png) | ![teal](docs/images/theme-teal.png) |
+| ![warm](docs/images/main.png) | ![ink](docs/images/theme-ink.png) | ![celadon](docs/images/theme-celadon.png) |
 
-| 暮紫 violet | 樱雾 sakura | 纸白 paper |
+| 暮山 dusk（浅色） | 梅影 plum（浅色） | 纸白 paper（浅色） |
 |---|---|---|
-| ![violet](docs/images/theme-violet.png) | ![sakura](docs/images/theme-sakura.png) | ![paper](docs/images/theme-paper.png) |
+| ![dusk](docs/images/theme-dusk.png) | ![plum](docs/images/theme-plum.png) | ![paper](docs/images/theme-paper.png) |
 
-> 纸白是浅色日间主题：自动关闭星空，背景/文字/遮罩语义整体翻转；其余为深色主题。设置→外观可用色板点击或 `[` / `]` 循环主题，切换带 280ms 颜色过渡。
+> 除暖砂外，其余五套都是纸感浅色主题（自动关闭星空、背景满亮度、深色文字）；切换时 UI 颜色与背景有 280ms 过渡。
+> 旧主题名 `midnight/teal/violet/sakura` 仍可读取，分别映射到 ink/celadon/dusk/plum。
 
 | 播放列表（封面 / 艺术家 / 时长 / ♥） | 设置（F3，外观 / 播放 / 音频） |
 |---|---|
@@ -238,7 +239,7 @@ window_height = 800
 vsync = 1
 
 [visual]
-theme = warm                     # warm / midnight / teal / violet / sakura / paper（C 键切换；写在这里则固定）
+theme = warm                     # warm / ink / celadon / dusk / plum / paper（C 键切换；写在这里则固定）
 lang = zh                        # zh / en
 visual_style = comet             # bars / comet / waveform / circular（mirror 为 comet 旧别名）
 fft_size = 2048                  # 2 的幂，512~8192

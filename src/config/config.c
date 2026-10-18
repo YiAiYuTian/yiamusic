@@ -160,23 +160,32 @@ int config_load_file(struct app_config* config, const char* path)
             {
                 if (SDL_strcasecmp(key, "theme") == 0)
                 {
-                    if (SDL_strcasecmp(value, "midnight") == 0)
+                    if (SDL_strcasecmp(value, "ink") == 0 ||
+                        SDL_strcasecmp(value, "水墨") == 0 ||
+                        SDL_strcasecmp(value, "midnight") == 0)
                     {
                         config->theme = 1;
                     }
-                    else if (SDL_strcasecmp(value, "teal") == 0)
+                    else if (SDL_strcasecmp(value, "celadon") == 0 ||
+                             SDL_strcasecmp(value, "青瓷") == 0 ||
+                             SDL_strcasecmp(value, "teal") == 0)
                     {
                         config->theme = 2;
                     }
-                    else if (SDL_strcasecmp(value, "violet") == 0)
+                    else if (SDL_strcasecmp(value, "dusk") == 0 ||
+                             SDL_strcasecmp(value, "暮山") == 0 ||
+                             SDL_strcasecmp(value, "violet") == 0)
                     {
                         config->theme = 3;
                     }
-                    else if (SDL_strcasecmp(value, "sakura") == 0)
+                    else if (SDL_strcasecmp(value, "plum") == 0 ||
+                             SDL_strcasecmp(value, "梅影") == 0 ||
+                             SDL_strcasecmp(value, "sakura") == 0)
                     {
                         config->theme = 4;
                     }
-                    else if (SDL_strcasecmp(value, "paper") == 0)
+                    else if (SDL_strcasecmp(value, "paper") == 0 ||
+                             SDL_strcasecmp(value, "纸白") == 0)
                     {
                         config->theme = 5;
                     }

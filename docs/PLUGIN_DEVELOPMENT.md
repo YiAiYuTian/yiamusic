@@ -114,7 +114,7 @@ YIA_PLUGIN_EXPORT const yia_plugin_desc* yia_plugin_query(uint32_t host_api_vers
 | 插件 Shader（v9） | `create_plugin_shader/destroy_plugin_shader/draw_plugin_shader`（内置顶点 + 插件片元 HLSL，YIA_UB 统一缓冲） |
 | 网络流媒体（v10） | `open_url(url)`（http/https 直播流；进度条显示 LIVE、seek 自动禁用） |
 | CUE 分轨（宿主能力） | 拖入 .cue 自动展开多轨（FILE/INDEX 解析、performer - title 命名、轨起始 seek、区间时长；播放列表移动/洗牌/排序时偏移同步） |
-| 主题/文案（v11） | `get_theme_color(slot)`（warm/midnight 14 色槽：0..6 旧槽 + 7..13 BG_TOP/BG_BOTTOM/SCRIM/SHADOW/ACCENT_2/ACCENT_SOFT/FOCUS）+ `get_ui_text(key)`（zh/en 133 键；未知 key 原样返回） |
+| 主题/文案（v11） | `get_theme_color(slot)`（warm/ink/celadon/dusk/plum/paper 14 色槽：0..6 旧槽 + 7..13 BG_TOP/BG_BOTTOM/SCRIM/SHADOW/ACCENT_2/ACCENT_SOFT/FOCUS）+ `get_ui_text(key)`（zh/en 133 键；未知 key 原样返回） |
 | 主题控制 / 度量 / 窗口（v12） | `get_theme_count/get_theme_name/get_theme/set_theme`（set 同步背景与内置 UI）；`get_ui_metrics`（safe_top/safe_bottom/进度条/行高/字号，1280×800 基准）；`set_window_size/toggle_fullscreen/minimize_window`；`get_track_info_at`（按索引元数据，路径键惰性缓存）；`get_favorite_count/get_favorite_path`；绘制增强 `draw_rounded_rect_outline/draw_line/draw_text_shadow`；组件 `ui_tabs/ui_slider_vertical/ui_tooltip`；插件数据 `get_plugin_data_dir`（`plugins/data/<name>/` 自动创建）+ 配置 `config_delete/config_has`；文本输入 `begin_text_input/end_text_input/is_text_input_active`；`request_quit`（v13，走正常退出流程）；星空参数 `set_starfield/get_starfield`（v14，实时生效） |
 
 ## 4.5 插件纹理上传（SDK v8）
@@ -215,7 +215,7 @@ api->open_url(host, "https://example.com/live.mp3");
 
 - `get_theme_color(slot)`：返回当前主题某颜色槽（静态存储，勿修改）。
   槽位枚举 `YIA_THEME_COLOR_*`：`BG / PANEL / ACCENT / TEXT / DIM / DIVIDER / WARN`。
-  宿主按键 **C** 循环主题（warm 暖琥珀 → midnight 深蓝），`yiamusic.ini` 的 `theme = warm|midnight` 启动生效。
+  宿主按键 **C** 循环主题（warm 暖砂 → ink 水墨 → celadon 青瓷 → dusk 暮山 → plum 梅影 → paper 纸白），`yiamusic.ini` 的 `theme = warm|midnight` 启动生效。
 - `get_ui_text(key)`：内置文案表（zh/en，`lang = zh|en` 切换）的文本；**未知 key 原样返回**（插件可安全 fallback）。
 - 内置 UI 全部语义色与主要标签已走主题/文案表——插件用同一套 API 即可与内置界面风格一致。
 

@@ -9,10 +9,10 @@ extern "C" {
 enum
 {
     YIA_THEME_WARM = 0,      /* 暖砂（默认，暖琥珀） */
-    YIA_THEME_MIDNIGHT,      /* 深夜深蓝 */
-    YIA_THEME_TEAL,          /* 青黛（冷青） */
-    YIA_THEME_VIOLET,        /* 暮紫（柔紫） */
-    YIA_THEME_SAKURA,        /* 樱雾（低饱和粉） */
+    YIA_THEME_INK,           /* 水墨（浅色） */
+    YIA_THEME_CELADON,       /* 青瓷（浅色） */
+    YIA_THEME_DUSK,          /* 暮山（深色） */
+    YIA_THEME_PLUM,          /* 梅影（浅色） */
     YIA_THEME_PAPER,         /* 纸白（浅色日间） */
     YIA_THEME_COUNT
 };

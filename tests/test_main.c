@@ -190,7 +190,7 @@ static void test_config_ini(void)
 static void test_theme_parse(void)
 {
     const char* path = "yia_test_theme.ini";
-    const char* names[6] = { "warm", "midnight", "teal", "violet", "sakura", "paper" };
+    const char* names[6] = { "warm", "ink", "celadon", "dusk", "plum", "paper" };
     for (int i = 0; i < 6; i++)
     {
         char ini[64];
@@ -201,6 +201,17 @@ static void test_theme_parse(void)
         CHECK(config_load_file(&config, path) == 0);
         CHECK(config.theme == i);
     }
+    write_file(path, "[visual]\ntheme = midnight\n");
+    struct app_config alias;
+    config_set_defaults(&alias);
+    CHECK(config_load_file(&alias, path) == 0);
+    CHECK(alias.theme == 1);   /* 旧名 midnight -> ink */
+
+    write_file(path, "[visual]\ntheme = sakura\n");
+    config_set_defaults(&alias);
+    CHECK(config_load_file(&alias, path) == 0);
+    CHECK(alias.theme == 4);   /* 旧名 sakura -> plum */
+
     write_file(path, "[visual]\ntheme = unknown-theme\n");
     struct app_config config;
     config_set_defaults(&config);
@@ -239,7 +250,11 @@ static void test_theme_contrast(void)
 {
     CHECK(theme_count() == 6);
     CHECK(theme_is_light(5) == 1);
+    CHECK(theme_is_light(1) == 1);
+    CHECK(theme_is_light(2) == 1);
+    CHECK(theme_is_light(4) == 1);
     CHECK(theme_is_light(0) == 0);
+    CHECK(theme_is_light(3) == 1);
     for (int i = 0; i < theme_count(); i++)
     {
         theme_set(i);
