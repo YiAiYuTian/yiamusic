@@ -108,7 +108,7 @@ copied into `bin/plugins` and loaded the next time the player starts. Full API d
 
 Runtime packages only — no SDK/docs inside.
 
-- Windows: double-click `scripts\package.bat`, or run
+- Windows: double-click `scripts\package_windows.bat`, or run
   `powershell -ExecutionPolicy Bypass -File scripts\package_release.ps1 -Verify`.
 - Linux: `scripts/package_linux.sh linux-gcc 1.1.1`.
 
