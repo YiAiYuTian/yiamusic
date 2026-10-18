@@ -336,7 +336,9 @@ if(YIA_ENABLE_TESTS)
             src/config/settings.c
             src/app/theme.c
             src/audio/lyrics.c)
-        target_include_directories(yia_tests PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+        target_include_directories(yia_tests PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/src"
+            "${CMAKE_CURRENT_SOURCE_DIR}/sdk")
         target_link_libraries(yia_tests PRIVATE ${YIA_SDL3} ${YIA_PLATFORM_LIBS})
         add_test(NAME yia_tests COMMAND yia_tests)
     endif()

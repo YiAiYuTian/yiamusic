@@ -2,6 +2,7 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 
 #include <SDL3/SDL.h>
 
@@ -11,6 +12,7 @@
 #include "config/settings.h"
 #include "utils/memory.h"
 #include "utils/utils.h"
+#include "yia_ui.h"
 
 static int g_failures;
 static int g_checks;
@@ -341,6 +343,85 @@ static void test_lyrics_parse(void)
     remove(lrc);
 }
 
+/* ---------- UI 节点库（yia_ui.h） ---------- */
+
+static float g_ui_test_layer = -1.0f;
+static int g_ui_test_clicked;
+
+static void* ui_test_alloc(void* host, size_t size) { (void)host; return malloc(size); }
+static void ui_test_free(void* host, void* ptr) { (void)host; free(ptr); }
+static void ui_test_text(void* h, float x, float y, const char* t, float s, const float c[4])
+{ (void)h; (void)x; (void)y; (void)t; (void)s; (void)c; }
+static void ui_test_round(void* h, float x, float y, float w, float ht, float r, const float c[4])
+{ (void)h; (void)x; (void)y; (void)w; (void)ht; (void)r; (void)c; }
+static void ui_test_round_outline(void* h, float x, float y, float w, float ht, float r, float t, const float c[4])
+{ (void)h; (void)x; (void)y; (void)w; (void)ht; (void)r; (void)t; (void)c; }
+static void ui_test_texture(void* h, void* tex, float x, float y, float w, float ht, float a)
+{ (void)h; (void)tex; (void)x; (void)y; (void)w; (void)ht; (void)a; }
+static float ui_test_measure(void* h, const char* t, float s)
+{ (void)h; (void)t; (void)s; return 0.0f; }
+static void ui_test_mouse(void* h, float* x, float* y, int* inside)
+{ (void)h; if (x) *x = 0.0f; if (y) *y = 0.0f; if (inside) *inside = 0; }
+static void ui_test_layer(void* h, float z) { (void)h; g_ui_test_layer = z; }
+static void ui_test_alpha(void* h, float a) { (void)h; (void)a; }
+static void ui_test_offset(void* h, float dx, float dy) { (void)h; (void)dx; (void)dy; }
+static void ui_test_scale(void* h, float s) { (void)h; (void)s; }
+static void ui_test_click_cb(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{ (void)ctx; (void)node; (void)user; g_ui_test_clicked = 1; }
+
+static void test_ui_nodes(void)
+{
+    yia_host_api api;
+    memset(&api, 0, sizeof(api));
+    api.alloc = ui_test_alloc;
+    api.free_fn = ui_test_free;
+    api.draw_text = ui_test_text;
+    api.draw_rounded_rect = ui_test_round;
+    api.draw_rounded_rect_outline = ui_test_round_outline;
+    api.draw_texture = ui_test_texture;
+    api.measure_text = ui_test_measure;
+    api.get_mouse_state = ui_test_mouse;
+    api.set_layer = ui_test_layer;
+    api.set_ui_alpha = ui_test_alpha;
+    api.set_ui_offset = ui_test_offset;
+    api.set_ui_scale = ui_test_scale;
+
+    yia_ui_context ctx;
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.api = &api;
+
+    yia_ui_node* root = yia_ui_node_new(&ctx, 0, NULL, NULL);
+    CHECK(root != NULL);
+
+    float color[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+    yia_ui_node* low = yia_ui_create_panel(&ctx, 100, 0.0f, 0.0f, 100.0f, 100.0f, 0.0f, color);
+    yia_ui_node* high = yia_ui_create_panel(&ctx, 700, 0.0f, 0.0f, 100.0f, 100.0f, 0.0f, color);
+    yia_ui_node* btn = yia_ui_create_button(&ctx, 800, 10.0f, 10.0f, 80.0f, 30.0f,
+                                            "ok", 12.0f, 4.0f,
+                                            color, color, color,
+                                            ui_test_click_cb, NULL);
+    CHECK(low != NULL && high != NULL && btn != NULL);
+    yia_ui_add_child(root, low);
+    yia_ui_add_child(root, high);
+    yia_ui_add_child(root, btn);
+
+    CHECK(yia_ui_hit(root, 20.0f, 20.0f) == btn);
+
+    g_ui_test_clicked = 0;
+    CHECK(yia_ui_pointer(&ctx, root, 20.0f, 20.0f, 1, 0) == 1);
+    CHECK(yia_ui_pointer(&ctx, root, 20.0f, 20.0f, 0, 1) == 1);
+    CHECK(g_ui_test_clicked == 1);
+
+    yia_ui_animate(&ctx, high, YIA_UI_PROP_SCALE, 0.5f, 1.0f, 0.0f, YIA_UI_EASE_LINEAR);
+    yia_ui_update(&ctx, root, 0.5f);
+    CHECK(fabsf(high->scale - 0.75f) < 0.01f);
+
+    yia_ui_draw(&ctx, root);
+    CHECK(g_ui_test_layer >= 0.79f && g_ui_test_layer <= 0.81f);
+
+    yia_ui_destroy(&ctx, root);
+}
+
 int main(void)
 {
     test_time_and_utf8();
@@ -350,6 +431,7 @@ int main(void)
     test_theme_contrast();
     test_settings_roundtrip();
     test_lyrics_parse();
+    test_ui_nodes();
 
     if (g_failures == 0)
     {
