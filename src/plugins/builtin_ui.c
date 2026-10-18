@@ -3431,7 +3431,7 @@ static void render_frame(double time)
     int hide_text_layers = center_overlay || g_help_open || g_history_open || g_lyrics_panel_open;
 
     ui_sync(g_ui_visual, track_count > 0, 0);
-    ui_sync(g_ui_empty, track_count == 0, 0);
+    ui_sync(g_ui_empty, track_count == 0, 1);
     ui_sync(g_ui_base, track_count > 0 && !g_help_open && !g_lyrics_panel_open, 0);
     ui_sync(g_ui_playlist, !g_help_open, 0);
     ui_sync(g_ui_lyrics, !LIST_OPEN && !hide_text_layers, 0);
