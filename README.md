@@ -144,7 +144,7 @@ ctest --test-dir build/msvc -C Release --output-on-failure
 
 ### 着色器嵌入
 
-`shaders/*.hlsl` 在**构建期**预编译并嵌入 `yiacore`：Windows 用 `tools/shader_compile.c`（d3dcompiler）生成 DXBC，Linux 用 `glslangValidator` 生成 SPIR-V（`build/<preset>/gen/include/shaders_{dxbc,spirv}.h`）。运行时零着色器编译（插件自定义管线除外；Linux 下插件运行时编译需要系统 `glslangValidator`）。发布包无需携带 `shaders/` 目录。修改着色器后重新 configure 即可触发重新预编译：
+`src/shaders/*.hlsl` 在**构建期**预编译并嵌入 `yiacore`：Windows 用 `tools/shader_compile.c`（d3dcompiler）生成 DXBC，Linux 用 `glslangValidator` 生成 SPIR-V（`build/<preset>/gen/include/shaders_{dxbc,spirv}.h`）。运行时零着色器编译（插件自定义管线除外；Linux 下插件运行时编译需要系统 `glslangValidator`）。发布包无需携带 shader 源目录。修改着色器后重新 configure 即可触发重新预编译：
 
 ```bat
 cmake --preset msvc && cmake --build --preset msvc-release
@@ -304,7 +304,7 @@ yiacore.dll               # 核心功能库（下述全部模块编译于此，�
 ├── utils/memory.*         # 统一内存分配层 yia_malloc/calloc/realloc/strdup/free
 ├── config/config.*        # 运行时配置（yiamusic.ini，支持 [section] 分段）
 └── config/settings.*      # 上次会话状态（yiamusic.settings，tmp+rename 原子写）
-shaders/*.hlsl      # 背景渐变 / 颜色图元 / 文字 三组着色器（构建期嵌入 yiacore.dll）
+src/shaders/*.hlsl  # 背景渐变 / 颜色图元 / 文字 三组着色器（构建期嵌入 yiacore.dll）
 ```
 
 模块间低耦合：头文件只暴露最小接口（不透明结构体 + 函数原型），实现细节全部在 `.c` 内部。

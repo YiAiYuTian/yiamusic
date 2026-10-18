@@ -3,7 +3,7 @@
 ## 跨平台（Linux）与打包
 
 - CMake 平台分支：Windows 保留 vcpkg 导入树/DLL 部署；Linux 走 pkg-config + `dlopen` + `$ORIGIN` rpath，新增 `linux-gcc / linux-clang / linux-gcc-debug` 预设。
-- 着色器：Linux 构建期用 `glslangValidator` 生成 SPIR-V；封面 shader 移入 `assets/shaders/image.*.hlsl`；插件自定义管线在 Linux 运行时调用 `glslangValidator`。
+- 着色器：Linux 构建期用 `glslangValidator` 生成 SPIR-V；封面 shader 移入 `src/shaders/image.*.hlsl`；插件自定义管线在 Linux 运行时调用 `glslangValidator`。
 - 平台实现：SDL 透明置顶桌面歌词、flock 单实例、signal+backtrace 崩溃处理、字体回退（Noto CJK/DejaVu）、插件 `.so` 加载；Linux 通过 MPRIS（D-Bus）提供媒体键/桌面集成。
 - 打包：`scripts/package_linux.sh` 生成 runtime tar.gz / dev tar.gz / `yiamusic_<ver>_amd64.deb`；`scripts/package_dev.ps1` 生成 Windows dev zip（含 `yiacore.lib`）。
 - 验证：Windows Release 无警告 + ctest 116 checks；WSL Ubuntu 构建/ctest 通过，offscreen 运行 5s 0 ERROR/0 WARN，两个插件与插件 shader 正常。

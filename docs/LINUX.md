@@ -31,7 +31,7 @@ cmake --preset linux-gcc -DGLSLANG_VALIDATOR=/path/to/glslangValidator
 
 ## 着色器
 
-`shaders/*.hlsl` 在构建期由 `glslangValidator` 编译为 SPIR-V，生成
+`src/shaders/*.hlsl` 在构建期由 `glslangValidator` 编译为 SPIR-V，生成
 `build/linux-gcc/gen/include/shaders_spirv.h` 并嵌入 `libyiacore.so`；运行时零着色器编译。
 插件自定义管线仍可在运行时编译 HLSL，但要求系统存在 `glslangValidator`（宿主会调用它）。
 

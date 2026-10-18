@@ -134,7 +134,7 @@ endif()
 # 着色器：Windows 生成 DXBC；Linux 用 glslangValidator 生成 SPIR-V
 # 两个头文件导出相同接口（yia_dxbc_entry / yia_dxbc_lookup）
 # ============================================================
-set(YIA_SHADER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/shaders")
+set(YIA_SHADER_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/shaders")
 set(YIA_GEN_INCLUDE "${CMAKE_CURRENT_BINARY_DIR}/gen/include")
 file(GLOB YIA_SHADER_SRCS "${YIA_SHADER_DIR}/*.hlsl")
 
