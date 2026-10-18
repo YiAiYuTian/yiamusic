@@ -3226,10 +3226,10 @@ static void draw_album_placeholder(void)
     float label[4];
     float rim[4];
     float hole[4];
-    ui_theme_color(api, host, YIA_THEME_COLOR_SCRIM, 0.92f, disc);
-    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.10f, groove);
-    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT_SOFT, 0.55f, label);
-    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.40f, rim);
+    ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, 0.10f, disc);
+    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.28f, groove);
+    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT_SOFT, 0.70f, label);
+    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.55f, rim);
     ui_theme_color(api, host, YIA_THEME_COLOR_SCRIM, 0.98f, hole);
 
     /* 唱片本体 + 两道纹路 + 外圈 + 中心标签 + 轴孔 */

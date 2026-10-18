@@ -542,7 +542,7 @@ struct render_context* render_gpu_create(SDL_Window* window)
         image_attributes[1].offset = 8;
         context->pipeline_image = create_pipeline(device, image_vs, image_fs,
                                                   context->swapchain_format_saved,
-                                                  image_attributes, 2, 4 * sizeof(float), 1, 1);
+                                                  image_attributes, 2, 4 * sizeof(float), 1, 0);   /* 图片/封面：不做深度测试，避免 z=0 被 UI 深度挡住 */
     }
     SDL_ReleaseGPUShader(device, image_vs);
     SDL_ReleaseGPUShader(device, image_fs);

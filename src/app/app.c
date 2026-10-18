@@ -2886,14 +2886,7 @@ void app_run(struct app_context* app)
                     app_notify_activity(app);
                     break;
                 }
-                /* 单击默认作为拖动窗口的抓手（界面插件经悬停标记拦截） */
-                if (event.button.button == SDL_BUTTON_LEFT &&
-                    event.button.clicks >= 2 && !app->mouse_over_plugin)
-                {
-                    window_frame_toggle_fullscreen(app);
-                    app_notify_activity(app);
-                    break;
-                }
+                /* 双击不再切换全屏；单击/双击都只作为窗口拖动抓手 */
                 window_frame_start_drag(app, event.button.x, event.button.y);
                 break;
 
