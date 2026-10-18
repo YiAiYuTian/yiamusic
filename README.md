@@ -100,7 +100,7 @@ cmake --build build
 cmake --build build --target run
 ```
 
-The sample uses `find_package(yiacore CONFIG REQUIRED)` and links `yia::yiacore`; the built plugin is
+The sample uses `find_package(yiacore CONFIG REQUIRED)` and links `yia::yiacore`; it also builds `ui_demo.c`, a runnable `yia_ui.h` node/animation/click example. The built plugin is
 copied into `bin/plugins` and loaded the next time the player starts. Full API documentation:
 [docs/PLUGIN_DEVELOPMENT.md](docs/PLUGIN_DEVELOPMENT.md).
 

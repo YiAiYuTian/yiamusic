@@ -421,7 +421,9 @@ install(FILES sdk/yia_plugin.h sdk/yia_ui.h
     DESTINATION "${YIA_DEV_PREFIX}/include/sdk" COMPONENT dev)
 install(FILES docs/PLUGIN_DEVELOPMENT.md
     DESTINATION "${YIA_DEV_PREFIX}/docs" COMPONENT dev)
-install(FILES examples/hello_plugin.c examples/plugin-dev/CMakeLists.txt
+install(FILES examples/hello_plugin.c
+              examples/plugin-dev/CMakeLists.txt
+              examples/plugin-dev/ui_demo.c
     DESTINATION "${YIA_DEV_PREFIX}/sample" COMPONENT dev)
 
 install(EXPORT yiacoreTargets

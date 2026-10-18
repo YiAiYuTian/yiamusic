@@ -26,6 +26,15 @@ add_custom_command(TARGET sample_plugin POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
             "$<TARGET_FILE:sample_plugin>" "${YIA_PLUGIN_DIR}")
 
+# yia_ui.h 节点/动画/点击示例
+add_library(ui_demo SHARED ui_demo.c)
+target_link_libraries(ui_demo PRIVATE yia::yiacore)
+set_target_properties(ui_demo PROPERTIES PREFIX "" OUTPUT_NAME "ui_demo")
+add_custom_command(TARGET ui_demo POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${YIA_PLUGIN_DIR}"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "$<TARGET_FILE:ui_demo>" "${YIA_PLUGIN_DIR}")
+
 if(WIN32)
     set(YIA_SAMPLE_EXE "${YIA_DEV_ROOT}/bin/yiamusic.exe")
 else()
@@ -35,7 +44,7 @@ endif()
 # cmake --build build --target run 直接启动（会自动先构建插件）
 add_custom_target(run
     COMMAND "${YIA_SAMPLE_EXE}"
-    DEPENDS sample_plugin
+    DEPENDS sample_plugin ui_demo
     WORKING_DIRECTORY "${YIA_DEV_ROOT}/bin")
 
 message(STATUS "yiamusic dev root: ${YIA_DEV_ROOT}")
