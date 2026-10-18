@@ -366,15 +366,13 @@ void ui_panels_draw_mini(void* host, const yia_host_api* api, ui_mini_action* ac
              api->format_time(host, position), api->format_time(host, duration));
     api->draw_text(host, bar_x, 98.0f * ms, time_text, 10.0f * ms, artist_rgba);
 
-    /* 还原 / 关闭按钮 */
+    /* 关闭按钮：迷你模式不提供放大/还原按钮，避免窗口状态 bug；F9/Esc 还原 */
     float btn = 22.0f * ms;
     float close_x = (float)w - 12.0f * ms - btn;
-    float restore_x = close_x - btn - 6.0f * ms;
     float btn_y = 10.0f * ms;
 
-    int hover_restore = mini_hit(host, api, restore_x, btn_y, btn, btn);
     int hover_close = mini_hit(host, api, close_x, btn_y, btn, btn);
-    if (hover_restore || hover_close)
+    if (hover_close)
     {
         api->mark_plugin_ui_hover(host);
     }
@@ -384,18 +382,6 @@ void ui_panels_draw_mini(void* host, const yia_host_api* api, ui_mini_action* ac
     const float* bg_slot = api->get_theme_color(host, YIA_THEME_COLOR_BG);
     int light = bg_slot != NULL &&
                 (0.2126f * bg_slot[0] + 0.7152f * bg_slot[1] + 0.0722f * bg_slot[2]) > 0.45f;
-    if (light)
-    {
-        ui_theme_color(api, host, YIA_THEME_COLOR_SCRIM, hover_restore ? 0.98f : 0.72f, btn_bg);
-    }
-    else
-    {
-        ui_theme_color(api, host, YIA_THEME_COLOR_PANEL, hover_restore ? 0.45f : 0.20f, btn_bg);
-    }
-    api->draw_rounded_rect(host, restore_x, btn_y, btn, btn, 6.0f * ms, btn_bg);
-    ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, light ? 0.85f : 0.85f, icon);
-    api->draw_rounded_rect_outline(host, restore_x + 7.0f * ms, btn_y + 7.0f * ms,
-                                   8.0f * ms, 8.0f * ms, 1.5f * ms, 1.2f * ms, icon);
 
     if (light)
     {
@@ -454,7 +440,7 @@ void ui_panels_draw_mini(void* host, const yia_host_api* api, ui_mini_action* ac
         {
             action->quit = 1;
         }
-        else if (hover_restore || mini_hit(host, api, text_x, 16.0f * ms, text_w, 34.0f * ms))
+        else if (mini_hit(host, api, text_x, 16.0f * ms, text_w, 34.0f * ms))
         {
             action->restore = 1;
         }

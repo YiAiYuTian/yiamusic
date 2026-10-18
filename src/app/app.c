@@ -192,6 +192,37 @@ static void load_config(struct app_context* app)
     theme_set_lang(app->config.lang);
 }
 
+static int playlist_has_path(struct app_context* app, const char* path)
+{
+    for (int i = 0; i < app->playlist_count; i++)
+    {
+        if (app->playlist[i] != NULL && SDL_strcasecmp(app->playlist[i], path) == 0)
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* 扫描目录，只追加列表中不存在的文件；保留已有顺序，新文件追加到末尾 */
+static void append_directory_unique(struct app_context* app, const char* dir)
+{
+    if (app == NULL || dir == NULL || dir[0] == '\0') return;
+    char** extra = NULL;
+    int extra_count = 0;
+    utils_scan_path(dir, &extra, &extra_count);
+    for (int i = 0; i < extra_count; i++)
+    {
+        if (extra[i] == NULL) continue;
+        if (!playlist_has_path(app, extra[i]))
+        {
+            utils_scan_add_path(extra[i], &app->playlist, &app->playlist_count);
+        }
+        yia_free(extra[i]);
+    }
+    yia_free(extra);
+    cue_meta_ensure(app, app->playlist_count);
+}
 /* 收集命令行参数、配置目录与默认音乐目录；返回是否来自命令行指定 */
 static int collect_initial_tracks(struct app_context* app, int argc, char** argv)
 {
@@ -218,38 +249,49 @@ static int collect_initial_tracks(struct app_context* app, int argc, char** argv
     }
     cue_meta_ensure(app, app->playlist_count);
 
-    if (app->playlist_count == 0 && app->config.music_dir[0] != '\0')
+    /* S 保存的 playlist.m3u8 恢复当前顺序；随后扫描目录只追加新文件到末尾 */
+    if (!from_arguments)
     {
-        if (utils_is_directory(app->config.music_dir))
-        {
-            utils_scan_path(app->config.music_dir, &app->playlist, &app->playlist_count);
-            cue_meta_ensure(app, app->playlist_count);
-        }
-        else
-        {
-            LOG_WARN("app: 配置的 music_dir 不是可读目录: %s", app->config.music_dir);
-        }
-    }
-
-    if (app->playlist_count == 0)
-    {
-        /* 回退：可执行文件同目录下的 music 文件夹 */
         const char* base_path = SDL_GetBasePath();   /* SDL 内部缓存，不可释放 */
+        if (base_path != NULL)
+        {
+            char saved_path[YIA_UTILS_MAX_PATH];
+            SDL_snprintf(saved_path, sizeof(saved_path), "%splaylist.m3u8", base_path);
+            SDL_PathInfo info;
+            if (SDL_GetPathInfo(saved_path, &info) && info.type == SDL_PATHTYPE_FILE)
+            {
+                app_add_m3u8(app, saved_path);
+                LOG_INFO("app: 已恢复保存的播放列表（%d 首）", app->playlist_count);
+            }
+        }
+
+        if (app->config.music_dir[0] != '\0')
+        {
+            if (utils_is_directory(app->config.music_dir))
+            {
+                append_directory_unique(app, app->config.music_dir);
+            }
+            else
+            {
+                LOG_WARN("app: 配置的 music_dir 不是可读目录: %s", app->config.music_dir);
+            }
+        }
+
         if (base_path != NULL)
         {
             char music_dir[YIA_UTILS_MAX_PATH];
             SDL_snprintf(music_dir, sizeof(music_dir), "%smusic", base_path);
             if (utils_is_directory(music_dir))
             {
-                utils_scan_path(music_dir, &app->playlist, &app->playlist_count);
-                cue_meta_ensure(app, app->playlist_count);
+                append_directory_unique(app, music_dir);
             }
-            else
+            else if (app->playlist_count == 0)
             {
                 LOG_INFO("app: 默认音乐目录不存在（%s），显示空状态引导", music_dir);
             }
         }
     }
+    cue_meta_ensure(app, app->playlist_count);
     return from_arguments;
 }
 

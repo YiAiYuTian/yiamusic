@@ -53,6 +53,7 @@ static unsigned long long yia_tick64(void) { return (unsigned long long)SDL_GetT
 #define YIA_KEY_F4 0x4000003D
 #define YIA_KEY_F8 0x40000041
 #define YIA_KEY_F9 0x40000042
+#define YIA_KEY_F11 0x40000044
 #define YIA_KEY_I 0x69
 #define YIA_KEY_LEFT 0x40000050
 #define YIA_KEY_RIGHT 0x4000004F
@@ -324,6 +325,20 @@ static int any_overlay_open(void)
     return 0;
 }
 
+/* 关闭 Ctrl+F 过滤 / / 搜索：必须结束文本输入，否则宿主会继续捕获键盘 */
+static void search_context_close(void)
+{
+    if (g_filter_mode || g_search_open)
+    {
+        api->end_text_input(host);
+    }
+    g_filter_mode = 0;
+    g_search_open = 0;
+    g_test_query_active = 0;
+    g_search_query[0] = '\0';
+    g_search_last[0] = '\0';
+    g_search_match_count = 0;
+}
 /* 关闭所有浮层（搜索需要同时结束文本输入） */
 static void overlay_close_all(void)
 {
@@ -341,6 +356,7 @@ static void overlay_close_all(void)
             }
         }
     }
+    search_context_close();
     if (closed)
     {
         api->log_ex(host, YIA_LOG_INFO, "builtin_ui: overlay -> none");
@@ -603,6 +619,7 @@ static void mini_enter(void)
         g_mini_prev_w = w;
         g_mini_prev_h = h;
     }
+    search_context_close();
     overlay_close_all();
     LIST_OPEN = 0;
     g_ctx_open = 0;
@@ -629,6 +646,7 @@ static int on_key(void* userdata, int key, int scancode, int mod, int repeat)
     /* F9：迷你模式开/关；迷你态下 Esc 也可还原，其余按键交给宿主 */
     if (key == YIA_KEY_F9)
     {
+        search_context_close();
         if (g_mini_mode)
         {
             mini_exit();
@@ -641,6 +659,10 @@ static int on_key(void* userdata, int key, int scancode, int mod, int repeat)
     }
     if (g_mini_mode)
     {
+        if (key == YIA_KEY_F11)
+        {
+            return 1;   /* 迷你模式禁用放大/全屏 */
+        }
         if (key == YIA_KEY_ESCAPE)
         {
             mini_exit();
@@ -662,6 +684,11 @@ static int on_key(void* userdata, int key, int scancode, int mod, int repeat)
         api->begin_text_input(host, g_search_query, (int)sizeof(g_search_query));
         api->log_ex(host, YIA_LOG_INFO, "builtin_ui: 列表过滤开");
         return 1;
+    }
+    if ((g_filter_mode || g_search_open) &&
+        (key == YIA_KEY_F1 || key == YIA_KEY_F3 || key == YIA_KEY_F8))
+    {
+        search_context_close();
     }
     if (g_filter_mode)
     {
@@ -2942,6 +2969,11 @@ static void update_playlist_panel(float ft, float window_w, float window_h)
     {
         g_ctx_open = 0;   /* 帮助层打开时列表不响应鼠标 */
         return;
+    }
+
+    if (!LIST_OPEN && (g_filter_mode || g_search_open))
+    {
+        search_context_close();
     }
 
     /* 搜索：输入焦点丢失（Esc/点击别处）即关闭；查询变化后重建匹配 */
