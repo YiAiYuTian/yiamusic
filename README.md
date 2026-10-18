@@ -45,6 +45,15 @@ Requirements: **CMake ≥ 3.24**, a C17 compiler, **SDL3**, **SDL3_ttf**, **FFmp
 avcodec, avutil, swresample, swscale), **FreeType**. Linux additionally needs **glslang-tools**
 (HLSL → SPIR-V at build time) and **libdbus-1** (MPRIS).
 
+### Windows installer (Inno Setup 6)
+
+Install [Inno Setup 6](https://jrsoftware.org/isdl.php) (or `winget install --id JRSoftware.InnoSetup -e`), then:
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1 -Version 1.1.1
+```
+
+The script detects `ISCC.exe` via PATH, registry, or common install directories. If Inno Setup is not installed it skips the installer with a message; use `-RequireInno` to make that an error. Output: `dist\yiamusic-<version>-setup.exe`.
 ### Windows (Visual Studio 2026 + vcpkg)
 
 ```bat
