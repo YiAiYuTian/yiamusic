@@ -1,4 +1,4 @@
-﻿; yiamusic Inno Setup 6 installer script
+; yiamusic Inno Setup 6 installer script
 ; Usage (normally via scripts/build_installer.ps1):
 ;   ISCC.exe /DSourceDir="...\build\release_pkg\yiamusic" /DMyVersion=1.1.1 /DMyVersionNumeric=1.1.1.0 /DOutputDir="...\dist" scripts\yiamusic.iss
 
@@ -37,6 +37,7 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+SetupIconFile=..\src\yiamusic_icon.ico
 UninstallDisplayIcon={app}\yiamusic.exe
 UninstallDisplayName={#MyAppName} {#MyVersion}
 VersionInfoVersion={#MyVersionNumeric}

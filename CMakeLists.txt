@@ -229,7 +229,11 @@ target_link_libraries(yiacore PRIVATE
     ${YIA_PLATFORM_LIBS})
 
 # 薄启动器：加载 yiacore 并调用 yia_core_entry
-add_executable(yiamusic src/main.c)
+set(YIA_APP_SOURCES src/main.c)
+if(WIN32)
+    list(APPEND YIA_APP_SOURCES src/yiamusic.rc)
+endif()
+add_executable(yiamusic ${YIA_APP_SOURCES})
 target_include_directories(yiamusic PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/sdk")
 if(WIN32)
     set_target_properties(yiamusic PROPERTIES

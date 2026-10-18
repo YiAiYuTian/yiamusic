@@ -1,4 +1,4 @@
-# yiamusic Release 打包脚本
+﻿# yiamusic Release 打包脚本
 #
 # 用法：
 #   powershell -ExecutionPolicy Bypass -File scripts/package_release.ps1
