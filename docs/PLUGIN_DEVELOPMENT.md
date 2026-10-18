@@ -456,7 +456,7 @@ api->queue_shuffle(host);                         /* Fisher-Yates 打乱 */
 ```
 
 每次操作后宿主触发 `YIA_EVENT_QUEUE_CHANGED`（data=NULL，用 `get_track_count`/
-`get_track_path` 重读）并自动落盘 `playlist.m3u8`；界面上若持有行索引缓存需重建。
+`get_track_path` 重读）并自动落盘 `yiamusic_playlist.m3u8`；界面上若持有行索引缓存需重建。
 
 ### 14.2 DSP 音频处理
 

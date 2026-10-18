@@ -192,11 +192,26 @@ static void load_config(struct app_context* app)
     theme_set_lang(app->config.lang);
 }
 
+static int playlist_path_same(const char* a, const char* b)
+{
+    if (a == NULL || b == NULL) return a == b;
+    while (*a != '\0' && *b != '\0')
+    {
+        unsigned char ca = (unsigned char)*a++;
+        unsigned char cb = (unsigned char)*b++;
+        if (ca == '/') ca = '\\';
+        if (cb == '/') cb = '\\';
+        if (ca >= 'A' && ca <= 'Z') ca = (unsigned char)(ca - 'A' + 'a');
+        if (cb >= 'A' && cb <= 'Z') cb = (unsigned char)(cb - 'A' + 'a');
+        if (ca != cb) return 0;
+    }
+    return *a == '\0' && *b == '\0';
+}
 static int playlist_has_path(struct app_context* app, const char* path)
 {
     for (int i = 0; i < app->playlist_count; i++)
     {
-        if (app->playlist[i] != NULL && SDL_strcasecmp(app->playlist[i], path) == 0)
+        if (app->playlist[i] != NULL && playlist_path_same(app->playlist[i], path))
         {
             return 1;
         }
@@ -249,15 +264,20 @@ static int collect_initial_tracks(struct app_context* app, int argc, char** argv
     }
     cue_meta_ensure(app, app->playlist_count);
 
-    /* S 保存的 playlist.m3u8 恢复当前顺序；随后扫描目录只追加新文件到末尾 */
+    /* S 保存的 yiamusic_playlist.m3u8 恢复当前顺序；随后扫描目录只追加新文件到末尾 */
     if (!from_arguments)
     {
         const char* base_path = SDL_GetBasePath();   /* SDL 内部缓存，不可释放 */
         if (base_path != NULL)
         {
             char saved_path[YIA_UTILS_MAX_PATH];
-            SDL_snprintf(saved_path, sizeof(saved_path), "%splaylist.m3u8", base_path);
+            SDL_snprintf(saved_path, sizeof(saved_path), "%syiamusic_playlist.m3u8", base_path);
             SDL_PathInfo info;
+            if (!(SDL_GetPathInfo(saved_path, &info) && info.type == SDL_PATHTYPE_FILE))
+            {
+                /* 兼容旧文件名，下次 S 会写成 yiamusic_playlist.m3u8 */
+                SDL_snprintf(saved_path, sizeof(saved_path), "%splaylist.m3u8", base_path);
+            }
             if (SDL_GetPathInfo(saved_path, &info) && info.type == SDL_PATHTYPE_FILE)
             {
                 app_add_m3u8(app, saved_path);
@@ -1144,7 +1164,7 @@ void app_add_paths(struct app_context* app, const char* const* paths, int count,
         {
             expand_cue(app, paths[i]);
         }
-        else
+        else if (!playlist_has_path(app, paths[i]))
         {
             utils_scan_add_path(paths[i], &app->playlist, &app->playlist_count);
         }
@@ -1169,7 +1189,7 @@ void app_add_paths(struct app_context* app, const char* const* paths, int count,
 
 /* ---------- 播放列表持久化（m3u8） ---------- */
 
-/* 保存当前列表为 m3u8（exe 同目录 playlist.m3u8，绝对路径写入） */
+/* 保存当前列表为 m3u8（exe 同目录 yiamusic_playlist.m3u8，绝对路径写入） */
 static void app_save_playlist(struct app_context* app)
 {
     if (app == NULL || app->playlist_count == 0)
@@ -1184,9 +1204,9 @@ static void app_save_playlist(struct app_context* app)
         return;
     }
     char save_path[YIA_UTILS_MAX_PATH];
-    SDL_snprintf(save_path, sizeof(save_path), "%splaylist.m3u8", base_path);
+    SDL_snprintf(save_path, sizeof(save_path), "%syiamusic_playlist.m3u8", base_path);
     char tmp_path[YIA_UTILS_MAX_PATH];
-    SDL_snprintf(tmp_path, sizeof(tmp_path), "%splaylist.m3u8.tmp", base_path);
+    SDL_snprintf(tmp_path, sizeof(tmp_path), "%syiamusic_playlist.m3u8.tmp", base_path);
 
     /* 原子写：先写临时文件再改名，避免崩溃/断电留下半截清单 */
     SDL_IOStream* io = SDL_IOFromFile(tmp_path, "w");
@@ -1198,8 +1218,21 @@ static void app_save_playlist(struct app_context* app)
         return;
     }
     SDL_WriteIO(io, "#EXTM3U\n", 8);
+    int unique_count = 0;
     for (int i = 0; i < app->playlist_count; i++)
     {
+        int duplicate = 0;
+        for (int j = 0; j < i; j++)
+        {
+            if (app->playlist[j] != NULL && app->playlist[i] != NULL &&
+                playlist_path_same(app->playlist[j], app->playlist[i]))
+            {
+                duplicate = 1;
+                break;
+            }
+        }
+        if (duplicate) continue;
+
         const char* name = (app->playlist_names != NULL && app->playlist_names[i] != NULL)
                                ? app->playlist_names[i]
                                : app->playlist[i];
@@ -1217,6 +1250,7 @@ static void app_save_playlist(struct app_context* app)
         if (written > 0)
         {
             SDL_WriteIO(io, line, (size_t)written);
+            unique_count++;
         }
     }
     SDL_CloseIO(io);
@@ -1228,9 +1262,9 @@ static void app_save_playlist(struct app_context* app)
         app_show_toast(app, ui_text("toast_save_failed"));
         return;
     }
-    LOG_INFO("app: 已保存播放列表（%d 首）-> %s", app->playlist_count, save_path);
+    LOG_INFO("app: 已保存播放列表（%d 首，去重后 %d）-> %s", app->playlist_count, unique_count, save_path);
 
-    app_show_toast(app, ui_text("toast_saved"), app->playlist_count);
+    app_show_toast(app, ui_text("toast_saved"), unique_count);
 }
 
 void app_remove_track(struct app_context* app, int index)
@@ -1479,7 +1513,10 @@ static void app_add_m3u8(struct app_context* app, const char* m3u8_path)
             double offset = (found_offsets != NULL) ? found_offsets[i] : 0.0;
             double duration = (found_durations != NULL) ? found_durations[i] : 0.0;
             const char* title = (found_titles != NULL) ? found_titles[i] : NULL;
-            playlist_append_direct(app, found[i], offset, duration, title);
+            if (!playlist_has_path(app, found[i]))
+            {
+                playlist_append_direct(app, found[i], offset, duration, title);
+            }
         }
         sync_playlist_names(app);
         if (app->current_index < 0 && app->playlist_count > 0)
@@ -1631,7 +1668,8 @@ void app_seek_to(struct app_context* app, double seconds)
     }
     if (duration > 0.0)
     {
-        seconds = SDL_clamp(seconds, 0.0, duration);
+        double limit = duration > 0.35 ? duration - 0.35 : 0.0;
+        seconds = SDL_clamp(seconds, 0.0, limit);
     }
     audio_player_seek(app->player, seconds);
     if (plugins_loaded())

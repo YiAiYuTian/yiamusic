@@ -2537,15 +2537,18 @@ static void draw_lyrics(const yia_track_info* track)
         }
 
         float y = center_y + offset - size * 0.5f;
+        float text_w = api->line_layout_width(host, slot->layout);
+        float draw_x = center_x - text_w * scale * 0.5f;
         if (i == center_line)
         {
             /* 当前行加一层暖色微光（同布局放大 1.06 倍、低透明度），提升聚焦感 */
             float glow[4];
             ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, alpha * 0.10f, glow);
-            api->line_layout_draw(host, slot->layout, center_x - max_width * 0.5f,
+            api->line_layout_draw(host, slot->layout,
+                                  center_x - text_w * scale * 1.06f * 0.5f,
                                   y - size * 0.03f, scale * 1.06f, glow);
         }
-        api->line_layout_draw(host, slot->layout, center_x - max_width * 0.5f, y, scale, color);
+        api->line_layout_draw(host, slot->layout, draw_x, y, scale, color);
     }
 }
 
@@ -3283,7 +3286,8 @@ static void backdrop_ink(float w, float h, float s)
     float c[4];
     for (int i = 0; i < 9; i++)
     {
-        float cx = -70.0f * s + (float)i * 38.0f * s + sinf((float)i * 1.3f) * 26.0f * s;
+        float cx = -70.0f * s + (float)i * 38.0f * s + sinf((float)i * 1.3f) * 26.0f * s
+                   + sinf((float)g_ui_frame_time * 0.12f + (float)i) * 10.0f * s;
         float cy = -50.0f * s + (float)i * 20.0f * s;
         ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, 0.018f, c);
         api->draw_circle(host, cx, cy, (150.0f - (float)i * 8.0f) * s, c);
@@ -3310,8 +3314,8 @@ static void backdrop_celadon(float w, float h, float s)
     {
         ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.025f, c);
         api->draw_ring_arc(host, w - 40.0f * s, h - 30.0f * s,
-                            (90.0f + (float)i * 46.0f) * s,
-                            (96.0f + (float)i * 46.0f) * s,
+                            (90.0f + (float)i * 46.0f + sinf((float)g_ui_frame_time * 0.20f + (float)i) * 3.0f) * s,
+                            (96.0f + (float)i * 46.0f + sinf((float)g_ui_frame_time * 0.20f + (float)i) * 3.0f) * s,
                             0.0f, 360.0f, c);
     }
     for (int i = 0; i < 14; i++)
@@ -3334,7 +3338,8 @@ static void backdrop_dusk(float w, float h, float s)
     for (int i = 0; i < 4; i++)
     {
         ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.018f, c);
-        api->draw_circle(host, w * 0.78f, h * 0.34f, (170.0f + (float)i * 26.0f) * s, c);
+        api->draw_circle(host, w * 0.78f, h * 0.34f,
+                         (170.0f + (float)i * 26.0f + sinf((float)g_ui_frame_time * 0.25f) * 8.0f) * s, c);
     }
     ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT_2, 0.055f, c);
     api->draw_triangle(host, 0.0f, h, w * 0.20f, h * 0.76f, w * 0.42f, h, c);
@@ -3354,8 +3359,10 @@ static void backdrop_plum(float w, float h, float s)
     api->draw_line(host, w * 0.45f, h * 0.34f, w * 0.30f, h * 0.28f, 3.0f * s, c);
     for (int i = 0; i < 7; i++)
     {
-        float bx = w * (0.30f + 0.06f * (float)(i % 3)) + (float)i * 12.0f * s;
-        float by = h * (0.26f + 0.04f * (float)(i % 4));
+        float bx = w * (0.30f + 0.06f * (float)(i % 3)) + (float)i * 12.0f * s
+                   + sinf((float)g_ui_frame_time * 0.30f + (float)i) * 6.0f * s;
+        float by = h * (0.26f + 0.04f * (float)(i % 4))
+                   + cosf((float)g_ui_frame_time * 0.22f + (float)i) * 4.0f * s;
         ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.10f, c);
         for (int p = 0; p < 5; p++)
         {

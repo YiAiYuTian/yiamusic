@@ -565,10 +565,10 @@ static struct glyph_entry* rasterize_glyph(struct text_context* context, Uint32 
     context->page_last_used[page] = ++context->page_tick;
 
     /* UV 落在内部字形像素中心，避免采样到格子边缘和透明 padding */
-    entry->u0 = (float)(atlas_x + YIA_ATLAS_PADDING) / (float)YIA_ATLAS_SIZE + 0.5f / (float)YIA_ATLAS_SIZE;
-    entry->v0 = (float)(atlas_y + YIA_ATLAS_PADDING) / (float)YIA_ATLAS_SIZE + 0.5f / (float)YIA_ATLAS_SIZE;
-    entry->u1 = (float)(atlas_x + YIA_ATLAS_PADDING + glyph_width) / (float)YIA_ATLAS_SIZE - 0.5f / (float)YIA_ATLAS_SIZE;
-    entry->v1 = (float)(atlas_y + YIA_ATLAS_PADDING + glyph_height) / (float)YIA_ATLAS_SIZE - 0.5f / (float)YIA_ATLAS_SIZE;
+    entry->u0 = (float)(atlas_x + YIA_ATLAS_PADDING) / (float)YIA_ATLAS_SIZE;
+    entry->v0 = (float)(atlas_y + YIA_ATLAS_PADDING) / (float)YIA_ATLAS_SIZE;
+    entry->u1 = (float)(atlas_x + YIA_ATLAS_PADDING + glyph_width) / (float)YIA_ATLAS_SIZE;
+    entry->v1 = (float)(atlas_y + YIA_ATLAS_PADDING + glyph_height) / (float)YIA_ATLAS_SIZE;
 
     /* 拷贝像素：整格先清零，再写字形；避免旧页/未初始化内存渗成污渍 */
     if (ensure_pending_space(context, cell_w * cell_h) != 0)
