@@ -440,10 +440,6 @@ void ui_panels_draw_mini(void* host, const yia_host_api* api, ui_mini_action* ac
         {
             action->quit = 1;
         }
-        else if (mini_hit(host, api, text_x, 16.0f * ms, text_w, 34.0f * ms))
-        {
-            action->restore = 1;
-        }
         else if (hover_art)
         {
             action->toggle_pause = 1;
