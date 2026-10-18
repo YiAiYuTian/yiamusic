@@ -467,6 +467,8 @@ if(WIN32)
 else()
     install(FILES "$<TARGET_FILE:yiacore>"
         DESTINATION "${YIA_DEV_PREFIX}/bin" COMPONENT dev)
-    install(FILES LICENSE licenses/LINUX-THIRD-PARTY.txt
+    install(FILES LICENSE
         DESTINATION "${YIA_DEV_PREFIX}/bin" COMPONENT dev)
+    install(FILES licenses/LINUX-THIRD-PARTY.txt
+        DESTINATION "${YIA_DEV_PREFIX}/bin/licenses" COMPONENT dev)
 endif()
