@@ -3387,6 +3387,18 @@ static void ui_node_close_click(yia_ui_context* ctx, yia_ui_node* node, void* us
     api->request_quit(host);
 }
 
+static yia_ui_node* ui_make_node(int z, yia_ui_draw_fn draw, yia_ui_click_fn click)
+{
+    yia_ui_custom_desc d;
+    memset(&d, 0, sizeof(d));
+    d.base.size = (uint32_t)sizeof(d);
+    d.base.version = YIA_UI_DESC_VERSION;
+    d.base.type = YIA_UI_CUSTOM;
+    d.base.z = z;
+    d.draw = draw;
+    d.click = click;
+    return yia_ui_create(&g_ui_ctx, &d.base);
+}
 static void ui_node_debug(yia_ui_context* ctx, yia_ui_node* node, void* user)
 {
     (void)ctx; (void)node; (void)user;
@@ -3568,7 +3580,7 @@ static void* create(const yia_host_api* host_api, void* host_ptr, uint32_t host_
 
     g_ui_ctx.api = api;
     g_ui_ctx.host = host;
-    g_ui_root = yia_ui_node_new(&g_ui_ctx, 0, NULL, NULL);
+    g_ui_root = ui_make_node(0, NULL, NULL);
     if (g_ui_root == NULL)
     {
         return NULL;
@@ -3576,7 +3588,7 @@ static void* create(const yia_host_api* host_api, void* host_ptr, uint32_t host_
 
 #define YIA_UI_NODE(var, z, cb)                             \
     do {                                                    \
-        var = yia_ui_node_new(&g_ui_ctx, (z), (cb), NULL);  \
+        var = ui_make_node((z), (cb), NULL);  \
         if (var != NULL) {                                  \
             yia_ui_set_visible(var, 0);                     \
             yia_ui_add_child(g_ui_root, var);               \
@@ -3597,10 +3609,8 @@ static void* create(const yia_host_api* host_api, void* host_ptr, uint32_t host_
     YIA_UI_NODE(g_ui_help, 750, ui_node_help);
     YIA_UI_NODE(g_ui_toast, 800, ui_node_toast);
     YIA_UI_NODE(g_ui_window, 900, ui_node_window);
-    YIA_UI_NODE(g_ui_win_min, 901, NULL);
-    YIA_UI_NODE(g_ui_win_close, 901, NULL);
-    if (g_ui_win_min != NULL) g_ui_win_min->on_click = ui_node_min_click;
-    if (g_ui_win_close != NULL) g_ui_win_close->on_click = ui_node_close_click;
+    g_ui_win_min = ui_make_node(901, NULL, ui_node_min_click);
+    g_ui_win_close = ui_make_node(901, NULL, ui_node_close_click);
     YIA_UI_NODE(g_ui_debug, 950, ui_node_debug);
 #undef YIA_UI_NODE
 

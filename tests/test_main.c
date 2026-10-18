@@ -390,20 +390,51 @@ static void test_ui_nodes(void)
     memset(&ctx, 0, sizeof(ctx));
     ctx.api = &api;
 
-    yia_ui_node* root = yia_ui_node_new(&ctx, 0, NULL, NULL);
+    yia_ui_custom_desc root_desc;
+    memset(&root_desc, 0, sizeof(root_desc));
+    root_desc.base.size = (uint32_t)sizeof(root_desc);
+    root_desc.base.version = YIA_UI_DESC_VERSION;
+    root_desc.base.type = YIA_UI_CUSTOM;
+    yia_ui_node* root = yia_ui_create(&ctx, &root_desc.base);
     CHECK(root != NULL);
 
     float color[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
-    yia_ui_node* low = yia_ui_create_panel(&ctx, 100, 0.0f, 0.0f, 100.0f, 100.0f, 0.0f, color);
-    yia_ui_node* high = yia_ui_create_panel(&ctx, 700, 0.0f, 0.0f, 100.0f, 100.0f, 0.0f, color);
-    yia_ui_node* btn = yia_ui_create_button(&ctx, 800, 10.0f, 10.0f, 80.0f, 30.0f,
-                                            "ok", 12.0f, 4.0f,
-                                            color, color, color,
-                                            ui_test_click_cb, NULL);
-    yia_ui_node* btn2 = yia_ui_create_button(&ctx, 810, 10.0f, 50.0f, 80.0f, 30.0f,
-                                            "two", 12.0f, 4.0f,
-                                            color, color, color,
-                                            ui_test_click_cb, NULL);
+
+    yia_ui_panel_desc p1;
+    memset(&p1, 0, sizeof(p1));
+    p1.base.size = (uint32_t)sizeof(p1);
+    p1.base.version = YIA_UI_DESC_VERSION;
+    p1.base.type = YIA_UI_PANEL;
+    p1.base.z = 100;
+    p1.base.w = 100.0f; p1.base.h = 100.0f;
+    memcpy(p1.color, color, sizeof(p1.color));
+
+    yia_ui_panel_desc p2 = p1;
+    p2.base.z = 700;
+
+    yia_ui_button_desc b1;
+    memset(&b1, 0, sizeof(b1));
+    b1.base.size = (uint32_t)sizeof(b1);
+    b1.base.version = YIA_UI_DESC_VERSION;
+    b1.base.type = YIA_UI_BUTTON;
+    b1.base.z = 800;
+    b1.base.x = 10.0f; b1.base.y = 10.0f;
+    b1.base.w = 80.0f; b1.base.h = 30.0f;
+    b1.text = "ok"; b1.size = 12.0f; b1.radius = 4.0f;
+    memcpy(b1.color, color, sizeof(b1.color));
+    memcpy(b1.hover, color, sizeof(b1.hover));
+    memcpy(b1.text_color, color, sizeof(b1.text_color));
+    b1.on_click = ui_test_click_cb;
+
+    yia_ui_button_desc b2 = b1;
+    b2.base.z = 810;
+    b2.base.y = 50.0f;
+    b2.text = "two";
+
+    yia_ui_node* low = yia_ui_create(&ctx, &p1.base);
+    yia_ui_node* high = yia_ui_create(&ctx, &p2.base);
+    yia_ui_node* btn = yia_ui_create(&ctx, &b1.base);
+    yia_ui_node* btn2 = yia_ui_create(&ctx, &b2.base);
     CHECK(low != NULL && high != NULL && btn != NULL && btn2 != NULL);
     yia_ui_add_child(root, low);
     yia_ui_add_child(root, high);

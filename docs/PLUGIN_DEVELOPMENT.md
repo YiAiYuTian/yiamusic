@@ -234,9 +234,23 @@ static yia_ui_node* root;
 // create 回调里：
 ui.api = api;
 ui.host = host;
-root = yia_ui_node_new(&ui, 0, NULL, NULL);
-yia_ui_node* panel = yia_ui_create_panel(&ui, 700,
-    400, 200, 480, 300, 14.0f, color);
+yia_ui_custom_desc root_desc = {0};
+root_desc.base.size = sizeof(root_desc);
+root_desc.base.version = YIA_UI_DESC_VERSION;
+root_desc.base.type = YIA_UI_CUSTOM;
+root = yia_ui_create(&ui, &root_desc.base);
+
+yia_ui_panel_desc pd = {0};
+pd.base.size = sizeof(pd);
+pd.base.version = YIA_UI_DESC_VERSION;
+pd.base.type = YIA_UI_PANEL;
+pd.base.z = 700;
+pd.base.x = 400; pd.base.y = 200;
+pd.base.w = 480; pd.base.h = 300;
+pd.radius = 14.0f;
+// pd.color = ...
+
+yia_ui_node* panel = yia_ui_create(&ui, &pd.base);
 yia_ui_add_child(root, panel);
 
 // 每帧：
@@ -248,7 +262,7 @@ yia_ui_draw(&ui, root);
 - 节点回调里继续使用 `draw_*`，节点自动设置 layer/alpha/offset；
 - `yia_ui_animate()` 支持 alpha / offset_x / offset_y / scale，缓动 `LINEAR / OUT_CUBIC / IN_OUT_CUBIC / OUT_BACK`；
 - `yia_ui_show()` 提供 fade + 8px 滑入 + 0.96→1 缩放；
-- `yia_ui_click()` 从高 z 向下命中；`yia_ui_pointer()` 维护 pressed/focused，只有同一节点按下并抬起才触发 click；button 自动绘制 hover/pressed/disabled 与焦点描边；`yia_ui_set_disabled()` 可禁用。类型化工厂：panel/label/button/image，自定义用 `yia_ui_node_new()`。
+- `yia_ui_click()` 从高 z 向下命中；`yia_ui_pointer()` 维护 pressed/focused，只有同一节点按下并抬起才触发 click；button 自动绘制 hover/pressed/disabled 与焦点描边；`yia_ui_set_disabled()` 可禁用。`yia_ui_create()` 按 desc->type 分派到 panel/label/button/image/custom；desc 基类放在派生 desc 第一位，运行期走 vtable。
 
 新 UI 挂到更高 z 即可被已有 UI 正确遮挡，不需要手工判断 `help_open`。开发包 `sample/ui_demo.c` 是可运行的节点/动画/点击示例。截图自动化可用环境变量 `YIA_UI_OPEN=help|settings|eq|favorites|history|lyrics|list` 启动时直接打开对应面板。
 ## 5. 性能核心：行布局缓存（line_layout_*，v4）

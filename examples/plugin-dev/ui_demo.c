@@ -35,7 +35,12 @@ static void* create(const yia_host_api* api, void* host, uint32_t host_api_size)
     g_ui.api = api;
     g_ui.host = host;
 
-    g_root = yia_ui_node_new(&g_ui, 0, NULL, NULL);
+    yia_ui_custom_desc root_desc;
+    memset(&root_desc, 0, sizeof(root_desc));
+    root_desc.base.size = (uint32_t)sizeof(root_desc);
+    root_desc.base.version = YIA_UI_DESC_VERSION;
+    root_desc.base.type = YIA_UI_CUSTOM;
+    g_root = yia_ui_create(&g_ui, &root_desc.base);
     if (g_root == NULL)
     {
         return NULL;
@@ -49,12 +54,47 @@ static void* create(const yia_host_api* api, void* host, uint32_t host_api_size)
     float btn_hover[4] = { accent[0], accent[1], accent[2], 0.52f };
     float txt[4] = { text[0], text[1], text[2], 1.0f };
 
-    yia_ui_node* box = yia_ui_create_panel(&g_ui, 500, 40.0f, 40.0f, 300.0f, 120.0f, 12.0f, panel);
-    yia_ui_node* title = yia_ui_create_label(&g_ui, 510, 60.0f, 58.0f,
-                                             "yia_ui.h node demo", 15.0f, txt);
-    yia_ui_node* button = yia_ui_create_button(&g_ui, 520, 60.0f, 96.0f, 140.0f, 30.0f,
-                                               "Click me", 13.0f, 7.0f,
-                                               btn, btn_hover, txt, on_ui_click, NULL);
+    yia_ui_panel_desc pd;
+    memset(&pd, 0, sizeof(pd));
+    pd.base.size = (uint32_t)sizeof(pd);
+    pd.base.version = YIA_UI_DESC_VERSION;
+    pd.base.type = YIA_UI_PANEL;
+    pd.base.z = 500;
+    pd.base.x = 40.0f; pd.base.y = 40.0f;
+    pd.base.w = 300.0f; pd.base.h = 120.0f;
+    pd.radius = 12.0f;
+    memcpy(pd.color, panel, sizeof(pd.color));
+
+    yia_ui_label_desc ld;
+    memset(&ld, 0, sizeof(ld));
+    ld.base.size = (uint32_t)sizeof(ld);
+    ld.base.version = YIA_UI_DESC_VERSION;
+    ld.base.type = YIA_UI_LABEL;
+    ld.base.z = 510;
+    ld.base.x = 60.0f; ld.base.y = 58.0f;
+    ld.text = "yia_ui.h node demo";
+    ld.size = 15.0f;
+    memcpy(ld.color, txt, sizeof(ld.color));
+
+    yia_ui_button_desc bd;
+    memset(&bd, 0, sizeof(bd));
+    bd.base.size = (uint32_t)sizeof(bd);
+    bd.base.version = YIA_UI_DESC_VERSION;
+    bd.base.type = YIA_UI_BUTTON;
+    bd.base.z = 520;
+    bd.base.x = 60.0f; bd.base.y = 96.0f;
+    bd.base.w = 140.0f; bd.base.h = 30.0f;
+    bd.text = "Click me";
+    bd.size = 13.0f;
+    bd.radius = 7.0f;
+    memcpy(bd.color, btn, sizeof(bd.color));
+    memcpy(bd.hover, btn_hover, sizeof(bd.hover));
+    memcpy(bd.text_color, txt, sizeof(bd.text_color));
+    bd.on_click = on_ui_click;
+
+    yia_ui_node* box = yia_ui_create(&g_ui, &pd.base);
+    yia_ui_node* title = yia_ui_create(&g_ui, &ld.base);
+    yia_ui_node* button = yia_ui_create(&g_ui, &bd.base);
     if (box != NULL) yia_ui_add_child(g_root, box);
     if (title != NULL) yia_ui_add_child(g_root, title);
     if (button != NULL) yia_ui_add_child(g_root, button);
