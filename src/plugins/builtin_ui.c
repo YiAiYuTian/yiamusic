@@ -3264,7 +3264,10 @@ static void render_frame(double time)
         }
     }
 
-    if (api->get_track_count(host) == 0)
+    /* 空库卡片也是「背景色 + 文字」两层；宿主按颜色→文字→纹理提交，
+       模态层打开时若只画背景、不跳过卡片，卡片文字会穿透模态背景。
+       因此帮助/设置/列表等浮层打开时整张卡片都不画。 */
+    if (api->get_track_count(host) == 0 && !hide_text_layers && !LIST_OPEN)
     {
         draw_empty_state();
     }
