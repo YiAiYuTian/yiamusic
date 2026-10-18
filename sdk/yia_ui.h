@@ -67,6 +67,9 @@ struct yia_ui_node
     int visible;
     int modal;
     int focusable;
+    int hovered;
+    int pressed;
+    int disabled;
     float x, y, w, h;
     float alpha;
     float offset_x, offset_y;
@@ -167,6 +170,11 @@ static inline void yia_ui_set_rect(yia_ui_node* node, float x, float y, float w,
     node->y = y;
     node->w = w;
     node->h = h;
+}
+
+static inline void yia_ui_set_disabled(yia_ui_node* node, int disabled)
+{
+    if (node != NULL) node->disabled = disabled ? 1 : 0;
 }
 
 static inline void yia_ui_set_visible(yia_ui_node* node, int visible)
@@ -420,7 +428,7 @@ static inline int yia_ui_click(yia_ui_context* ctx, yia_ui_node* root, float x, 
     yia_ui_node* hit = yia_ui_hit(root, x, y);
     while (hit != NULL)
     {
-        if (hit->on_click != NULL)
+        if (hit->on_click != NULL && !hit->disabled)
         {
             hit->on_click(ctx, hit, hit->click_user);
             return 1;
@@ -443,6 +451,7 @@ static inline int yia_ui_pointer(yia_ui_context* ctx, yia_ui_node* root,
     {
         ctx->pressed = yia_ui_hit(root, x, y);
         ctx->focused = ctx->pressed;
+        if (ctx->pressed != NULL) ctx->pressed->pressed = 1;
         return ctx->pressed != NULL;
     }
     if (released && ctx->pressed != NULL)
@@ -450,7 +459,8 @@ static inline int yia_ui_pointer(yia_ui_context* ctx, yia_ui_node* root,
         yia_ui_node* hit = yia_ui_hit(root, x, y);
         yia_ui_node* was = ctx->pressed;
         ctx->pressed = NULL;
-        if (hit == was && was->on_click != NULL)
+        was->pressed = 0;
+        if (hit == was && was->on_click != NULL && !was->disabled)
         {
             was->on_click(ctx, was, was->click_user);
             return 1;
@@ -653,15 +663,27 @@ static inline void yia_ui_button_draw(yia_ui_context* ctx, yia_ui_node* node, vo
     float mx = 0.0f, my = 0.0f;
     int inside = 0;
     ctx->api->get_mouse_state(ctx->host, &mx, &my, &inside);
-    d->hovered = inside && yia_ui_contains(node, mx, my);
-    const float* bg = d->hovered ? d->hover : d->color;
+    node->hovered = inside && yia_ui_contains(node, mx, my);
+    float bg[4];
+    const float* src = node->hovered ? d->hover : d->color;
+    memcpy(bg, src, sizeof(bg));
+    if (node->disabled) bg[3] *= 0.35f;
+    else if (node->pressed) bg[3] *= 0.72f;
     ctx->api->draw_rounded_rect(ctx->host, node->x, node->y, node->w, node->h, d->radius, bg);
+    if (ctx->focused == node)
+    {
+        ctx->api->draw_rounded_rect_outline(ctx->host, node->x, node->y, node->w, node->h,
+                                            d->radius, 1.0f, d->text_color);
+    }
     if (d->text != NULL)
     {
         float tw = ctx->api->measure_text(ctx->host, d->text, d->size);
+        float tc[4];
+        memcpy(tc, d->text_color, sizeof(tc));
+        if (node->disabled) tc[3] *= 0.4f;
         ctx->api->draw_text(ctx->host, node->x + (node->w - tw) * 0.5f,
                            node->y + (node->h - d->size) * 0.5f,
-                           d->text, d->size, d->text_color);
+                           d->text, d->size, tc);
     }
 }
 

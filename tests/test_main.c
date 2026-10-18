@@ -417,6 +417,13 @@ static void test_ui_nodes(void)
     CHECK(yia_ui_pointer(&ctx, root, 20.0f, 20.0f, 0, 1) == 1);
     CHECK(g_ui_test_clicked == 1);
 
+    yia_ui_set_disabled(btn, 1);
+    g_ui_test_clicked = 0;
+    yia_ui_pointer(&ctx, root, 20.0f, 20.0f, 1, 0);
+    yia_ui_pointer(&ctx, root, 20.0f, 20.0f, 0, 1);
+    CHECK(g_ui_test_clicked == 0);
+    yia_ui_set_disabled(btn, 0);
+
     ctx.focused = btn;
     CHECK(yia_ui_focus_next(&ctx, root, 1) == btn2);
     CHECK(yia_ui_focus_next(&ctx, root, -1) == btn);
