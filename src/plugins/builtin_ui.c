@@ -1,6 +1,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include "yia_plugin.h"
+#include "yia_ui.h"
 #include <SDL3/SDL.h>
 #include "ui_theme.h"
 #include "ui_layout.h"
@@ -174,6 +175,27 @@ static float g_ctx_y;
 
 /* ---------- 键盘导航 / 帮助层 ---------- */
 static int g_help_open;          /* F1 帮助层 */
+
+/* UI 节点树（v17）：顶层界面全部走节点，z 决定遮挡，节点动画统一 update */
+static yia_ui_context g_ui_ctx;
+static yia_ui_node* g_ui_root;
+static yia_ui_node* g_ui_visual;
+static yia_ui_node* g_ui_empty;
+static yia_ui_node* g_ui_base;
+static yia_ui_node* g_ui_playlist;
+static yia_ui_node* g_ui_lyrics;
+static yia_ui_node* g_ui_window;
+static yia_ui_node* g_ui_settings;
+static yia_ui_node* g_ui_eq;
+static yia_ui_node* g_ui_fav;
+static yia_ui_node* g_ui_info;
+static yia_ui_node* g_ui_history;
+static yia_ui_node* g_ui_toast;
+static yia_ui_node* g_ui_lyrics_panel;
+static yia_ui_node* g_ui_help;
+static yia_ui_node* g_ui_debug;
+static double g_ui_last_time;
+static double g_ui_frame_time;
 static int g_info_open;          /* I 音频信息卡 */
 static int g_history_open;       /* F2 最近播放 */
 static int g_history_sel;        /* 最近播放选中行 */
@@ -3218,121 +3240,199 @@ static void draw_album_placeholder(void)
 }
 
 /* 绘制编排（只做调度；各视图几何/缓存走组件宏） */
-static void render_frame(double time)
-{
-    /* 管道顺序是「颜色 → 文字 → 纹理」：浮层背景无法盖住更早/更晚的文字与纹理，
-       因此模态浮层打开时直接跳过会被它覆盖的层（歌词/封面/列表/底栏），
-       避免出现“文字压在面板上”的假重叠。 */
-    int center_overlay = g_settings_open || g_eq_open || g_fav_open;
-    int hide_text_layers = center_overlay || g_help_open || g_history_open || g_lyrics_panel_open;
+/* ---------- UI 节点回调（顶层界面） ---------- */
 
-    /* 封面图（右上角；列表/模态浮层打开时跳过） */
-    if (!LIST_OPEN && !center_overlay && !g_help_open && !g_lyrics_panel_open &&
-        api->get_track_count(host) > 0)
+static void ui_node_visual(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
+    int center_overlay = g_settings_open || g_eq_open || g_fav_open;
+    if (LIST_OPEN || center_overlay || g_help_open || g_lyrics_panel_open ||
+        api->get_track_count(host) == 0)
     {
-        if (api->has_album_art(host))
-        {
-            float s = UI_SCALE;
-            float x = g_layout.art_x;
-            float y = g_layout.art_y;
-            float size = g_layout.art_size;
-            float shadow[4];
-            ui_theme_color(api, host, YIA_THEME_COLOR_SHADOW, 0.45f, shadow);
-            api->draw_rounded_rect(host, x - 3.0f * s, y - 3.0f * s,
-                                   size + 6.0f * s, size + 6.0f * s,
-                                   12.0f * s + 3.0f * s, shadow);
-            api->draw_album_art_ex(host, x, y, size, size, 2);
-            ui_debug_rect(api, host, x, y, size, size, "art");
-        }
-        else
-        {
-            draw_album_placeholder();
-        }
+        return;
+    }
+    if (api->has_album_art(host))
+    {
+        float s = UI_SCALE;
+        float x = g_layout.art_x;
+        float y = g_layout.art_y;
+        float size = g_layout.art_size;
+        float shadow[4];
+        ui_theme_color(api, host, YIA_THEME_COLOR_SHADOW, 0.45f, shadow);
+        api->draw_rounded_rect(host, x - 3.0f * s, y - 3.0f * s,
+                               size + 6.0f * s, size + 6.0f * s,
+                               12.0f * s + 3.0f * s, shadow);
+        api->draw_album_art_ex(host, x, y, size, size, 2);
+        ui_debug_rect(api, host, x, y, size, size, "art");
+    }
+    else
+    {
+        draw_album_placeholder();
     }
 
-    /* 频谱视觉（空库时不画，避免一排零高度柱） */
-    if (SPECTRUM_COUNT > 0 && api->get_track_count(host) > 0)
+    if (SPECTRUM_COUNT > 0)
     {
-        int style = api->get_visual_style(host);
-        switch (style)
+        switch (api->get_visual_style(host))
         {
-        case 0: draw_spectrum_bars(time); break;
-        case 1: draw_spectrum_comet(time); break;
+        case 0: draw_spectrum_bars(g_ui_frame_time); break;
+        case 1: draw_spectrum_comet(g_ui_frame_time); break;
         case 2: draw_waveform(); break;
-        case 3: draw_spectrum_circular(time); break;
+        case 3: draw_spectrum_circular(g_ui_frame_time); break;
         default: break;
         }
     }
+}
 
-    /* 空库卡片也是「背景色 + 文字」两层；宿主按颜色→文字→纹理提交，
-       模态层打开时若只画背景、不跳过卡片，卡片文字会穿透模态背景。
-       因此帮助/设置/列表等浮层打开时整张卡片都不画。 */
-    if (api->get_track_count(host) == 0 && !hide_text_layers && !LIST_OPEN)
+static void ui_node_empty(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
+    draw_empty_state();
+}
+
+static void ui_node_base(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
+    draw_bottom_scrim();
+    update_progress_geometry();
+    handle_progress_interaction(BAR_ALPHA);
+    yia_track_info track;
+    if (api->get_track_info(host, &track))
     {
-        draw_empty_state();
+        draw_bottom_bar(&track);
     }
-    else if (!g_help_open && !g_lyrics_panel_open)
+    else
     {
-        /* 底部压暗：频谱/星空向底栏渐隐，标题与进度条脱离频谱干扰 */
-        draw_bottom_scrim();
-
-        /* 进度线交互与绘制（悬浮进度条区域） */
-        update_progress_geometry();
-        handle_progress_interaction(BAR_ALPHA);
-        {
-            yia_track_info track;
-            if (api->get_track_info(host, &track))
-            {
-                draw_bottom_bar(&track);
-            }
-            else
-            {
-                draw_bottom_bar(NULL);
-            }
-        }
+        draw_bottom_bar(NULL);
     }
+}
 
-    /* 播放列表面板 / 搜索条（帮助层是模态的，直接隐藏避免文字透过压暗层） */
-    if (!g_help_open)
-    {
-        draw_playlist();
-        draw_search_bar();
-    }
+static void ui_node_playlist(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
+    draw_playlist();
+    draw_search_bar();
+}
 
-    /* 歌词：列表打开、或模态浮层会覆盖歌词区时跳过 */
-    if (!LIST_OPEN && !hide_text_layers)
-    {
-        draw_lyrics(NULL);
-    }
+static void ui_node_lyrics(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
+    draw_lyrics(NULL);
+}
 
-    /* 临时提示 */
+static void ui_node_window(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
     draw_window_buttons();
+}
 
-    draw_eq_panel();
+static void ui_node_settings(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
     draw_settings_panel();
-    draw_favorites_panel();
-    draw_info_panel();
-    draw_history_panel();
-    if (!g_help_open && !g_lyrics_panel_open)
-    {
-        draw_toast();
-    }
-    ui_panels_draw_lyrics(host, api, &g_layout, g_lyrics_panel_open, &g_lyrics_sel);
-    ui_panels_draw_help(host, api, &g_layout, g_help_open);
+}
 
-    /* 调试视图：安全区参考线 + 图例（YIA_UI_DEBUG=1） */
-    if (ui_debug_on())
+static void ui_node_eq(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
+    draw_eq_panel();
+}
+
+static void ui_node_fav(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
+    draw_favorites_panel();
+}
+
+static void ui_node_info(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
+    draw_info_panel();
+}
+
+static void ui_node_history(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
+    draw_history_panel();
+}
+
+static void ui_node_toast(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
+    draw_toast();
+}
+
+static void ui_node_lyrics_panel(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
+    ui_panels_draw_lyrics(host, api, &g_layout, g_lyrics_panel_open, &g_lyrics_sel);
+}
+
+static void ui_node_help(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
+    ui_panels_draw_help(host, api, &g_layout, 1);
+}
+
+static void ui_node_debug(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
+    float line[4];
+    float legend[4];
+    ui_theme_color(api, host, YIA_THEME_COLOR_WARN, 0.55f, line);
+    ui_theme_color(api, host, YIA_THEME_COLOR_WARN, 0.95f, legend);
+    api->draw_line(host, 0.0f, 16.0f * UI_SCALE,
+                   (float)g_layout.width, 16.0f * UI_SCALE, 1.0f, line);
+    api->draw_line(host, 0.0f, g_layout.bar_y - 36.0f * UI_SCALE,
+                   (float)g_layout.width, g_layout.bar_y - 36.0f * UI_SCALE, 1.0f, line);
+    api->draw_text(host, 12.0f, 2.0f, "UI DEBUG", 9.0f, legend);
+}
+
+static void ui_sync(yia_ui_node* node, int visible, int animated)
+{
+    if (node != NULL && node->visible != (visible ? 1 : 0))
     {
-        float line[4];
-        float legend[4];
-        ui_theme_color(api, host, YIA_THEME_COLOR_WARN, 0.55f, line);
-        ui_theme_color(api, host, YIA_THEME_COLOR_WARN, 0.95f, legend);
-        api->draw_line(host, 0.0f, 16.0f * UI_SCALE,
-                       (float)g_layout.width, 16.0f * UI_SCALE, 1.0f, line);
-        api->draw_line(host, 0.0f, g_layout.bar_y - 36.0f * UI_SCALE,
-                       (float)g_layout.width, g_layout.bar_y - 36.0f * UI_SCALE, 1.0f, line);
-        api->draw_text(host, 12.0f, 2.0f, "UI DEBUG", 9.0f, legend);
+        yia_ui_show(&g_ui_ctx, node, visible, animated);
     }
+}
+
+/* 绘制编排：更新节点动画 -> 同步可见性 -> 按 z 绘制整棵树 */
+static void render_frame(double time)
+{
+    if (g_ui_root == NULL)
+    {
+        return;
+    }
+
+    double dt = time - g_ui_last_time;
+    if (!(dt > 0.0) || dt > 0.25)
+    {
+        dt = 1.0 / 60.0;
+    }
+    g_ui_last_time = time;
+    g_ui_frame_time = time;
+    yia_ui_update(&g_ui_ctx, g_ui_root, (float)dt);
+
+    int track_count = api->get_track_count(host);
+    int center_overlay = g_settings_open || g_eq_open || g_fav_open;
+    int hide_text_layers = center_overlay || g_help_open || g_history_open || g_lyrics_panel_open;
+
+    ui_sync(g_ui_visual, track_count > 0, 0);
+    ui_sync(g_ui_empty, track_count == 0, 0);
+    ui_sync(g_ui_base, track_count > 0 && !g_help_open && !g_lyrics_panel_open, 0);
+    ui_sync(g_ui_playlist, !g_help_open, 0);
+    ui_sync(g_ui_lyrics, !LIST_OPEN && !hide_text_layers, 0);
+    ui_sync(g_ui_window, 1, 0);
+    ui_sync(g_ui_settings, g_settings_open, 1);
+    ui_sync(g_ui_eq, g_eq_open, 1);
+    ui_sync(g_ui_fav, g_fav_open, 1);
+    ui_sync(g_ui_info, g_info_open, 1);
+    ui_sync(g_ui_history, g_history_open, 1);
+    ui_sync(g_ui_toast, !g_help_open && !g_lyrics_panel_open, 0);
+    ui_sync(g_ui_lyrics_panel, g_lyrics_panel_open, 1);
+    ui_sync(g_ui_help, g_help_open, 1);
+    ui_sync(g_ui_debug, ui_debug_on(), 0);
+
+    yia_ui_draw(&g_ui_ctx, g_ui_root);
 }
 
 /* ---------- 主绘制（编排：update 各组件 -> render） ---------- */
@@ -3402,12 +3502,56 @@ static void* create(const yia_host_api* host_api, void* host_ptr, uint32_t host_
     api = host_api;
     host = host_ptr;
     ui_layout_update(&g_layout, 1280.0f, 800.0f);   /* 首帧前先给出安全几何 */
+
+    g_ui_ctx.api = api;
+    g_ui_ctx.host = host;
+    g_ui_root = yia_ui_node_new(&g_ui_ctx, 0, NULL, NULL);
+    if (g_ui_root == NULL)
+    {
+        return NULL;
+    }
+
+#define YIA_UI_NODE(var, z, cb)                             \
+    do {                                                    \
+        var = yia_ui_node_new(&g_ui_ctx, (z), (cb), NULL);  \
+        if (var != NULL) {                                  \
+            yia_ui_set_visible(var, 0);                     \
+            yia_ui_add_child(g_ui_root, var);               \
+        }                                                   \
+    } while (0)
+
+    YIA_UI_NODE(g_ui_visual, 50, ui_node_visual);
+    YIA_UI_NODE(g_ui_empty, 100, ui_node_empty);
+    YIA_UI_NODE(g_ui_base, 150, ui_node_base);
+    YIA_UI_NODE(g_ui_lyrics, 180, ui_node_lyrics);
+    YIA_UI_NODE(g_ui_playlist, 200, ui_node_playlist);
+    YIA_UI_NODE(g_ui_lyrics_panel, 600, ui_node_lyrics_panel);
+    YIA_UI_NODE(g_ui_settings, 700, ui_node_settings);
+    YIA_UI_NODE(g_ui_eq, 700, ui_node_eq);
+    YIA_UI_NODE(g_ui_fav, 700, ui_node_fav);
+    YIA_UI_NODE(g_ui_info, 700, ui_node_info);
+    YIA_UI_NODE(g_ui_history, 700, ui_node_history);
+    YIA_UI_NODE(g_ui_help, 750, ui_node_help);
+    YIA_UI_NODE(g_ui_toast, 800, ui_node_toast);
+    YIA_UI_NODE(g_ui_window, 900, ui_node_window);
+    YIA_UI_NODE(g_ui_debug, 950, ui_node_debug);
+#undef YIA_UI_NODE
+
     return &api;
 }
 
 static void destroy(void* userdata)
 {
     (void)userdata;
+    if (g_ui_root != NULL)
+    {
+        yia_ui_destroy(&g_ui_ctx, g_ui_root);
+        g_ui_root = NULL;
+        g_ui_empty = g_ui_base = g_ui_playlist = g_ui_lyrics = NULL;
+        g_ui_window = g_ui_settings = g_ui_eq = g_ui_fav = NULL;
+        g_ui_info = g_ui_history = g_ui_toast = g_ui_lyrics_panel = NULL;
+        g_ui_help = g_ui_debug = NULL;
+    }
     for (int i = 0; i < 5; i++)
     {
         if (LYRICS_SLOTS[i].layout != NULL && api != NULL && host != NULL)

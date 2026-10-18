@@ -2091,6 +2091,29 @@ static void host_request_quit(void* host)
     }
 }
 
+/* SDK v17：UI 图层 */
+static void host_set_layer(void* host, float z)
+{
+    struct app_context* app = (struct app_context*)host;
+    if (app != NULL && app->renderer != NULL)
+    {
+        render_gpu_set_layer(app->renderer, z);
+    }
+}
+
+/* SDK v17：UI 节点透明度/位移 */
+static void host_set_ui_alpha(void* host, float alpha)
+{
+    struct app_context* app = (struct app_context*)host;
+    if (app != NULL && app->renderer != NULL) render_gpu_set_ui_alpha(app->renderer, alpha);
+}
+
+static void host_set_ui_offset(void* host, float dx, float dy)
+{
+    struct app_context* app = (struct app_context*)host;
+    if (app != NULL && app->renderer != NULL) render_gpu_set_ui_offset(app->renderer, dx, dy);
+}
+
 /* SDK v14：星空参数实时调整 */
 static void host_set_starfield(void* host, float density, float twinkle,
                                float speed, float brightness, float meteor, float nebula)
@@ -2606,6 +2629,9 @@ static yia_host_api build_host_api(void)
     api.end_text_input = host_end_text_input;
     api.is_text_input_active = host_is_text_input_active;
     api.request_quit = host_request_quit;
+    api.set_layer = host_set_layer;
+    api.set_ui_alpha = host_set_ui_alpha;
+    api.set_ui_offset = host_set_ui_offset;
     api.set_starfield = host_set_starfield;
     api.get_starfield = host_get_starfield;
     api.set_desktop_lyrics_style = host_set_desktop_lyrics_style;

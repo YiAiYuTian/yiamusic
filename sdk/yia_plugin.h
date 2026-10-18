@@ -37,7 +37,7 @@
  *
  * ============================================================
  * 加载规则：
- *   - 宿主启动时扫描 plugins/*.dll，逐个校验加载
+ *   - 宿主启动时扫描 plugins/ 下的 dll，逐个校验加载
  *   - 版本协商：宿主从自身版本向下逐级调用 yia_plugin_query(v)，
  *     插件返回 NULL 表示不认该版本；某版返回 desc 且 api_version == v 即按该版加载。
  *     旧插件（只认自己编译时的版本）因此仍可在新宿主里按前缀兼容运行：
@@ -61,7 +61,7 @@
 extern "C" {
 #endif
 
-#define YIA_PLUGIN_API_VERSION 16
+#define YIA_PLUGIN_API_VERSION 17
 #define YIA_PLUGIN_QUERY_SYMBOL "yia_plugin_query"
 
 #if defined(_WIN32)
@@ -649,6 +649,11 @@ typedef struct yia_host_api
 
     /* 指定主题的槽位颜色（v16，用于主题色板/预览，不切换当前主题） */
     const float* (*get_theme_color_at)(void* host, int theme_index, int slot);
+
+    /* UI 图层（v17）：0 最底 .. 1 最上；同一层内保持提交顺序 */
+    void (*set_layer)(void* host, float z);
+    void (*set_ui_alpha)(void* host, float alpha);
+    void (*set_ui_offset)(void* host, float dx, float dy);
 } yia_host_api;
 
 /* ============================================================

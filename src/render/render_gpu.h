@@ -33,6 +33,11 @@ void render_gpu_end_frame(struct render_context* context);
 /* 文字纹理图集由 render_text 模块创建后挂接进来 */
 void render_gpu_set_text_atlas(struct render_context* context, SDL_GPUTexture* atlas);
 
+/* 当前 UI 层：0（最底）..1（最上）；颜色/文字顶点写入 z，深度测试保证高 z 覆盖低 z */
+void render_gpu_set_layer(struct render_context* context, float z);
+void render_gpu_set_ui_alpha(struct render_context* context, float alpha);
+void render_gpu_set_ui_offset(struct render_context* context, float dx, float dy);
+
 /* ---------- 绘制原语（begin_frame 与 end_frame 之间调用） ---------- */
 
 void render_gpu_draw_filled_triangle(struct render_context* context,

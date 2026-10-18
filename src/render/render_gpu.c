@@ -110,6 +110,9 @@ struct render_context
 
     SDL_GPUCommandBuffer* cmd;
     SDL_GPUTexture* swapchain_texture;
+    SDL_GPUTexture* depth_texture;
+    Uint32 depth_width;
+    Uint32 depth_height;
     SDL_GPUTextureFormat swapchain_format_saved;
     Uint32 width;
     Uint32 height;
@@ -119,6 +122,9 @@ struct render_context
 
     double time_seconds;
     float glow;
+    float layer_z;            /* 当前 UI 层 0..1，越大越靠前 */
+    float ui_alpha;           /* 节点整体透明度 */
+    float ui_dx, ui_dy;       /* 节点整体偏移（像素） */
 
     /* 批次溢出统计（本帧丢弃的顶点数，end_frame 限流告警后清零） */
     Uint64 color_drop_vertices;
@@ -328,7 +334,8 @@ static SDL_GPUGraphicsPipeline* create_pipeline(SDL_GPUDevice* device,
                                                 const SDL_GPUVertexAttribute* attributes,
                                                 Uint32 attribute_count,
                                                 Uint32 vertex_pitch,
-                                                int enable_blend)
+                                                int enable_blend,
+                                                int depth_test)
 {
     SDL_GPUGraphicsPipelineCreateInfo pipeline_info;
     SDL_zero(pipeline_info);
@@ -372,6 +379,9 @@ static SDL_GPUGraphicsPipeline* create_pipeline(SDL_GPUDevice* device,
 
     SDL_GPUDepthStencilState depth_stencil;
     SDL_zero(depth_stencil);
+    depth_stencil.enable_depth_test = depth_test ? true : false;
+    depth_stencil.enable_depth_write = depth_test ? true : false;
+    depth_stencil.compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL;
     pipeline_info.depth_stencil_state = depth_stencil;
 
     color_target.format = swapchain_format;
@@ -389,7 +399,8 @@ static SDL_GPUGraphicsPipeline* create_pipeline(SDL_GPUDevice* device,
 
     pipeline_info.target_info.color_target_descriptions = &color_target;
     pipeline_info.target_info.num_color_targets = 1;
-    pipeline_info.target_info.has_depth_stencil_target = false;
+    pipeline_info.target_info.has_depth_stencil_target = true;
+    pipeline_info.target_info.depth_stencil_format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
 
     return SDL_CreateGPUGraphicsPipeline(device, &pipeline_info);
 }
@@ -477,7 +488,7 @@ struct render_context* render_gpu_create(SDL_Window* window)
 
     /* ---- 管线 ---- */
     context->pipeline_background = create_pipeline(device, fullscreen_vs, background_fs,
-                                                   context->swapchain_format_saved, NULL, 0, 0, 0);
+                                                   context->swapchain_format_saved, NULL, 0, 0, 0, 0);
 
     SDL_GPUVertexAttribute color_attributes[2];
     SDL_zero(color_attributes);
@@ -491,7 +502,7 @@ struct render_context* render_gpu_create(SDL_Window* window)
     color_attributes[1].offset = 12;
     context->pipeline_color = create_pipeline(device, color_vs, color_fs,
                                               context->swapchain_format_saved,
-                                              color_attributes, 2, COLOR_VERTEX_FLOATS * sizeof(float), 1);
+                                              color_attributes, 2, COLOR_VERTEX_FLOATS * sizeof(float), 1, 1);
 
     SDL_GPUVertexAttribute text_attributes[3];
     SDL_zero(text_attributes);
@@ -509,7 +520,7 @@ struct render_context* render_gpu_create(SDL_Window* window)
     text_attributes[2].offset = 28;
     context->pipeline_text = create_pipeline(device, text_vs, text_fs,
                                              context->swapchain_format_saved,
-                                             text_attributes, 3, TEXT_VERTEX_FLOATS * sizeof(float), 1);
+                                             text_attributes, 3, TEXT_VERTEX_FLOATS * sizeof(float), 1, 1);
 
     /* ---- 图片管线（封面纹理四边形：两个 float2 顶点属性：位置 + UV） ---- */
     SDL_GPUShader* image_vs = create_shader_from_dxbc(device, "image.vert.hlsl",
@@ -530,7 +541,7 @@ struct render_context* render_gpu_create(SDL_Window* window)
         image_attributes[1].offset = 8;
         context->pipeline_image = create_pipeline(device, image_vs, image_fs,
                                                   context->swapchain_format_saved,
-                                                  image_attributes, 2, 4 * sizeof(float), 1);
+                                                  image_attributes, 2, 4 * sizeof(float), 1, 1);
     }
     SDL_ReleaseGPUShader(device, image_vs);
     SDL_ReleaseGPUShader(device, image_fs);
@@ -570,6 +581,10 @@ struct render_context* render_gpu_create(SDL_Window* window)
     context->star_meteor = 0.35f;
     context->star_nebula = 0.25f;
     context->background_scale = 0.55f;
+    context->layer_z = 0.0f;
+    context->ui_alpha = 1.0f;
+    context->ui_dx = 0.0f;
+    context->ui_dy = 0.0f;
 
     SDL_GPUBufferCreateInfo plugin_buffer_info;
     SDL_zero(plugin_buffer_info);
@@ -753,6 +768,11 @@ void render_gpu_destroy(struct render_context* context)
                 context->plugin_pipelines[i] = NULL;
             }
         }
+        if (context->depth_texture != NULL)
+        {
+            SDL_ReleaseGPUTexture(context->device, context->depth_texture);
+            context->depth_texture = NULL;
+        }
         if (context->window != NULL)
         {
             SDL_ReleaseWindowFromGPUDevice(context->device, context->window);
@@ -770,12 +790,79 @@ void render_gpu_set_text_atlas(struct render_context* context, SDL_GPUTexture* a
     }
 }
 
+void render_gpu_set_layer(struct render_context* context, float z)
+{
+    if (context != NULL)
+    {
+        context->layer_z = SDL_clamp(z, 0.0f, 1.0f);
+    }
+}
+
+void render_gpu_set_ui_alpha(struct render_context* context, float alpha)
+{
+    if (context != NULL)
+    {
+        context->ui_alpha = SDL_clamp(alpha, 0.0f, 1.0f);
+    }
+}
+
+void render_gpu_set_ui_offset(struct render_context* context, float dx, float dy)
+{
+    if (context != NULL)
+    {
+        context->ui_dx = dx;
+        context->ui_dy = dy;
+    }
+}
+
 SDL_GPUDevice* render_gpu_get_device(struct render_context* context)
 {
     return context != NULL ? context->device : NULL;
 }
 
 /* ---------- 帧流程 ---------- */
+
+/* 深度缓冲：UI 顶点 z 写入深度，高 z 覆盖低 z；按窗口尺寸惰性重建 */
+static int ensure_depth_target(struct render_context* context)
+{
+    if (context->depth_texture != NULL &&
+        context->depth_width == context->width &&
+        context->depth_height == context->height)
+    {
+        return 0;
+    }
+
+    if (context->depth_texture != NULL)
+    {
+        SDL_ReleaseGPUTexture(context->device, context->depth_texture);
+        context->depth_texture = NULL;
+    }
+    if (context->width == 0 || context->height == 0)
+    {
+        return -1;
+    }
+
+    SDL_GPUTextureCreateInfo info;
+    SDL_zero(info);
+    info.type = SDL_GPU_TEXTURETYPE_2D;
+    info.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
+    info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
+    info.width = context->width;
+    info.height = context->height;
+    info.layer_count_or_depth = 1;
+    info.num_levels = 1;
+    info.sample_count = SDL_GPU_SAMPLECOUNT_1;
+    context->depth_texture = SDL_CreateGPUTexture(context->device, &info);
+    if (context->depth_texture == NULL)
+    {
+        LOG_ERROR("render_gpu: 创建深度纹理失败: %s", SDL_GetError());
+        return -1;
+    }
+    context->depth_width = context->width;
+    context->depth_height = context->height;
+    return 0;
+}
+
 
 int render_gpu_begin_frame(struct render_context* context, double time_seconds, float glow)
 {
@@ -815,6 +902,10 @@ int render_gpu_begin_frame(struct render_context* context, double time_seconds, 
 
     context->frame_skipped = 0;
     context->frame_active = 1;
+    if (ensure_depth_target(context) != 0)
+    {
+        context->frame_skipped = 1;
+    }
 
     /* 顶点传输缓冲每帧复用：cycle=true 由 SDL 内部轮换后备内存，
        上一帧 GPU 尚未读完后立即 map 也不会失败（SDL 官方 GPU 示例的标准做法）；
@@ -1002,7 +1093,16 @@ void render_gpu_end_frame(struct render_context* context)
     target_info.load_op = SDL_GPU_LOADOP_CLEAR;
     target_info.store_op = SDL_GPU_STOREOP_STORE;
 
-    SDL_GPURenderPass* render_pass = SDL_BeginGPURenderPass(context->cmd, &target_info, 1, NULL);
+    SDL_GPUDepthStencilTargetInfo depth_info;
+    SDL_zero(depth_info);
+    depth_info.texture = context->depth_texture;
+    depth_info.clear_depth = 0.0f;
+    depth_info.load_op = SDL_GPU_LOADOP_CLEAR;
+    depth_info.store_op = SDL_GPU_STOREOP_DONT_CARE;
+    depth_info.stencil_load_op = SDL_GPU_LOADOP_DONT_CARE;
+    depth_info.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
+
+    SDL_GPURenderPass* render_pass = SDL_BeginGPURenderPass(context->cmd, &target_info, 1, &depth_info);
 
     /* 1) 背景 */
     struct background_uniforms background_data;
@@ -1262,13 +1362,13 @@ static int text_batch_has_room(struct render_context* context, int vertices)
 static void push_color_vertex(struct render_context* context, float x, float y, SDL_FColor color)
 {
     float* out = context->color_map + (size_t)context->color_vertex_count * COLOR_VERTEX_FLOATS;
-    out[0] = x;
-    out[1] = y;
-    out[2] = 0.0f;
+    out[0] = x + context->ui_dx;
+    out[1] = y + context->ui_dy;
+    out[2] = context->layer_z;
     out[3] = color.r;
     out[4] = color.g;
     out[5] = color.b;
-    out[6] = color.a;
+    out[6] = color.a * context->ui_alpha;
     context->color_vertex_count++;
 }
 
@@ -1276,13 +1376,13 @@ static void push_text_vertex(struct render_context* context, float x, float y, S
                              float u, float v, float layer)
 {
     float* out = context->text_map + (size_t)context->text_vertex_count * TEXT_VERTEX_FLOATS;
-    out[0] = x;
-    out[1] = y;
-    out[2] = 0.0f;
+    out[0] = x + context->ui_dx;
+    out[1] = y + context->ui_dy;
+    out[2] = context->layer_z;
     out[3] = color.r;
     out[4] = color.g;
     out[5] = color.b;
-    out[6] = color.a;
+    out[6] = color.a * context->ui_alpha;
     out[7] = u;
     out[8] = v;
     out[9] = layer;
@@ -1702,7 +1802,7 @@ int render_gpu_create_plugin_shader(struct render_context* context, const char* 
     attrs[1].offset = 8;
     SDL_GPUGraphicsPipeline* pipeline = create_pipeline(
         context->device, vs, fs, context->swapchain_format_saved, attrs, 2,
-        4 * sizeof(float), 1);
+        4 * sizeof(float), 1, 1);
     SDL_ReleaseGPUShader(context->device, vs);
     SDL_ReleaseGPUShader(context->device, fs);
     if (pipeline == NULL)
