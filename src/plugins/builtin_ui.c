@@ -180,6 +180,7 @@ static int g_help_open;          /* F1 帮助层 */
 /* UI 节点树（v17）：顶层界面全部走节点，z 决定遮挡，节点动画统一 update */
 static yia_ui_context g_ui_ctx;
 static yia_ui_node* g_ui_root;
+static yia_ui_node* g_ui_backdrop;
 static yia_ui_node* g_ui_visual;
 static yia_ui_node* g_ui_empty;
 static yia_ui_node* g_ui_base;
@@ -3276,6 +3277,112 @@ static void draw_album_placeholder(void)
 /* 绘制编排（只做调度；各视图几何/缓存走组件宏） */
 /* ---------- UI 节点回调（顶层界面） ---------- */
 
+/* 主题背景特效：low-alpha 水墨/青瓷/暮山/梅影，绘制在 visual 之下 */
+static void backdrop_ink(float w, float h, float s)
+{
+    float c[4];
+    for (int i = 0; i < 9; i++)
+    {
+        float cx = -70.0f * s + (float)i * 38.0f * s + sinf((float)i * 1.3f) * 26.0f * s;
+        float cy = -50.0f * s + (float)i * 20.0f * s;
+        ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, 0.018f, c);
+        api->draw_circle(host, cx, cy, (150.0f - (float)i * 8.0f) * s, c);
+    }
+    for (int i = 0; i < 6; i++)
+    {
+        float cx = w + 40.0f * s - (float)i * 30.0f * s;
+        float cy = h - 30.0f * s - (float)i * 22.0f * s;
+        ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, 0.014f, c);
+        api->draw_circle(host, cx, cy, (120.0f + (float)i * 6.0f) * s, c);
+    }
+    ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, 0.035f, c);
+    api->draw_line(host, w * 0.52f, h * 0.18f, w * 0.92f, h * 0.30f, 22.0f * s, c);
+    api->draw_line(host, w * 0.60f, h * 0.22f, w * 0.96f, h * 0.36f, 7.0f * s, c);
+    api->draw_line(host, w * 0.70f, h * 0.12f, w * 0.98f, h * 0.20f, 3.0f * s, c);
+    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.16f, c);
+    api->draw_rounded_rect(host, w - 78.0f * s, h - 96.0f * s, 34.0f * s, 34.0f * s, 4.0f * s, c);
+}
+
+static void backdrop_celadon(float w, float h, float s)
+{
+    float c[4];
+    for (int i = 0; i < 5; i++)
+    {
+        ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.025f, c);
+        api->draw_ring_arc(host, w - 40.0f * s, h - 30.0f * s,
+                            (90.0f + (float)i * 46.0f) * s,
+                            (96.0f + (float)i * 46.0f) * s,
+                            0.0f, 360.0f, c);
+    }
+    for (int i = 0; i < 14; i++)
+    {
+        float t = (float)i / 14.0f;
+        float x0 = w * (0.06f + t * 0.35f);
+        float y0 = h * (0.78f + sinf(t * 6.0f) * 0.05f);
+        float x1 = x0 + (34.0f + (float)(i % 4) * 18.0f) * s;
+        float y1 = y0 - (28.0f + (float)(i % 5) * 12.0f) * s;
+        ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT_2, 0.035f, c);
+        api->draw_line(host, x0, y0, x1, y1, 1.0f * s, c);
+    }
+    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.018f, c);
+    api->draw_gradient_quad(host, 0.0f, h * 0.62f, w, h * 0.38f, c, c);
+}
+
+static void backdrop_dusk(float w, float h, float s)
+{
+    float c[4];
+    for (int i = 0; i < 4; i++)
+    {
+        ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.018f, c);
+        api->draw_circle(host, w * 0.78f, h * 0.34f, (170.0f + (float)i * 26.0f) * s, c);
+    }
+    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT_2, 0.055f, c);
+    api->draw_triangle(host, 0.0f, h, w * 0.20f, h * 0.76f, w * 0.42f, h, c);
+    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT_2, 0.040f, c);
+    api->draw_triangle(host, w * 0.22f, h, w * 0.48f, h * 0.72f, w * 0.75f, h, c);
+    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT_2, 0.030f, c);
+    api->draw_triangle(host, w * 0.55f, h, w * 0.80f, h * 0.80f, w, h, c);
+}
+
+static void backdrop_plum(float w, float h, float s)
+{
+    float c[4];
+    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT_2, 0.06f, c);
+    api->draw_line(host, w, h * 0.80f, w * 0.68f, h * 0.48f, 7.0f * s, c);
+    api->draw_line(host, w * 0.68f, h * 0.48f, w * 0.45f, h * 0.34f, 5.0f * s, c);
+    api->draw_line(host, w * 0.68f, h * 0.48f, w * 0.60f, h * 0.20f, 4.0f * s, c);
+    api->draw_line(host, w * 0.45f, h * 0.34f, w * 0.30f, h * 0.28f, 3.0f * s, c);
+    for (int i = 0; i < 7; i++)
+    {
+        float bx = w * (0.30f + 0.06f * (float)(i % 3)) + (float)i * 12.0f * s;
+        float by = h * (0.26f + 0.04f * (float)(i % 4));
+        ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.10f, c);
+        for (int p = 0; p < 5; p++)
+        {
+            float a = (float)p * 6.2831853f / 5.0f;
+            api->draw_circle(host, bx + cosf(a) * 5.0f * s, by + sinf(a) * 5.0f * s,
+                             3.0f * s, c);
+        }
+    }
+}
+
+static void ui_node_backdrop(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
+    int t = api->get_theme(host);
+    if (t < 1 || t > 4) return;
+    float w = (float)g_layout.width;
+    float h = (float)g_layout.height;
+    float s = UI_SCALE;
+    switch (t)
+    {
+    case 1: backdrop_ink(w, h, s); break;
+    case 2: backdrop_celadon(w, h, s); break;
+    case 3: backdrop_dusk(w, h, s); break;
+    case 4: backdrop_plum(w, h, s); break;
+    default: break;
+    }
+}
 static void ui_node_visual(yia_ui_context* ctx, yia_ui_node* node, void* user)
 {
     (void)ctx; (void)node; (void)user;
@@ -3474,6 +3581,8 @@ static void render_frame(double time)
     int center_overlay = g_settings_open || g_eq_open || g_fav_open;
     int hide_text_layers = center_overlay || g_help_open || g_history_open || g_lyrics_panel_open;
 
+    int theme_now = api->get_theme(host);
+    ui_sync(g_ui_backdrop, theme_now >= 1 && theme_now <= 4, 0);
     ui_sync(g_ui_visual, track_count > 0, 0);
     ui_sync(g_ui_empty, track_count == 0, 1);
     ui_sync(g_ui_base, track_count > 0 && !g_help_open && !g_lyrics_panel_open, 0);
@@ -3627,6 +3736,7 @@ static void* create(const yia_host_api* host_api, void* host_ptr, uint32_t host_
         }                                                   \
     } while (0)
 
+    YIA_UI_NODE(g_ui_backdrop, 40, ui_node_backdrop);
     YIA_UI_NODE(g_ui_visual, 50, ui_node_visual);
     YIA_UI_NODE(g_ui_empty, 100, ui_node_empty);
     YIA_UI_NODE(g_ui_base, 150, ui_node_base);
@@ -3656,7 +3766,7 @@ static void destroy(void* userdata)
     {
         yia_ui_destroy(&g_ui_ctx, g_ui_root);
         g_ui_root = NULL;
-        g_ui_visual = g_ui_empty = g_ui_base = g_ui_playlist = g_ui_lyrics = NULL;
+        g_ui_backdrop = g_ui_visual = g_ui_empty = g_ui_base = g_ui_playlist = g_ui_lyrics = NULL;
         g_ui_window = g_ui_settings = g_ui_eq = g_ui_fav = NULL;
         g_ui_info = g_ui_history = g_ui_toast = g_ui_lyrics_panel = NULL;
         g_ui_help = g_ui_debug = NULL;

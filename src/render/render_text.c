@@ -13,7 +13,7 @@
 #define YIA_ATLAS_DYNAMIC_PAGES   4     /* 动态字形页（滚动歌词），满时淘汰最旧动态页 */
 #define YIA_ATLAS_PAGE_COUNT      (YIA_ATLAS_STATIC_PAGES + YIA_ATLAS_DYNAMIC_PAGES)
 #define YIA_GLYPH_TABLE_SIZE      16384 /* 2 的幂，开放寻址 */
-#define YIA_ATLAS_PADDING         2
+#define YIA_ATLAS_PADDING         2   /* 字形四周透明边，避免线性采样/旧页残留渗色 */
 
 struct glyph_entry
 {
@@ -91,6 +91,19 @@ static Uint32 glyph_hash(Uint32 codepoint, Uint32 size)
     return hash & (YIA_GLYPH_TABLE_SIZE - 1);
 }
 
+/* 空白/全角空格：只保留 advance，不栅格化，避免字体缺字时出现方块 */
+static int text_is_space(Uint32 cp)
+{
+    return cp == 0x20 || cp == 0xA0 || cp == 0x1680 ||
+           (cp >= 0x2000 && cp <= 0x200A) ||
+           cp == 0x202F || cp == 0x205F || cp == 0x3000;
+}
+/* 零宽/变体选择符/控制字符不参与栅格化，避免缺字方块或边缘脏点 */
+static int text_is_invisible(Uint32 cp)
+{
+    return cp == 0x200B || cp == 0x200C || cp == 0x200D || cp == 0xFEFF ||
+           (cp >= 0xFE00 && cp <= 0xFE0F) || cp < 0x20;
+}
 /* 字形基档量化：UI/歌词的字号在有限档位内栅格化，绘制时 GPU 按目标字号缩放。
    连续变化/多个相近字号复用同一基档位图，不再逐字号 FreeType 栅格化（动态
    字号动画零 miss 掉帧）。平局取大档（target <= base，偏向下缩放质量更好）。 */
@@ -440,6 +453,13 @@ static struct glyph_entry* rasterize_glyph(struct text_context* context, Uint32 
     entry->bearing_y = (float)maxy;   /* 位图顶边（同 FreeType bitmap_top） */
     entry->advance = (float)advance_px;
 
+    if (text_is_space(codepoint))
+    {
+        entry->width = 0.0f;
+        entry->height = 0.0f;
+        return entry;
+    }
+
     if (glyph_width <= 0 || glyph_height <= 0)
     {
         /* 空白字形（空格等）：只保留 advance */
@@ -502,14 +522,16 @@ static struct glyph_entry* rasterize_glyph(struct text_context* context, Uint32 
     int* page_y = &context->pack_y[page];
     int* page_row_h = &context->pack_row_height[page];
 
-    /* 货架打包（页内） */
-    if (*page_x + glyph_width + YIA_ATLAS_PADDING > YIA_ATLAS_SIZE)
+    /* 货架打包（每格含 PADDING 透明边） */
+    int cell_w = glyph_width + YIA_ATLAS_PADDING * 2;
+    int cell_h = glyph_height + YIA_ATLAS_PADDING * 2;
+    if (*page_x + cell_w > YIA_ATLAS_SIZE)
     {
         *page_y += *page_row_h + YIA_ATLAS_PADDING;
         *page_x = 0;
         *page_row_h = 0;
     }
-    if (*page_y + glyph_height > YIA_ATLAS_SIZE)
+    if (*page_y + cell_h > YIA_ATLAS_SIZE)
     {
         /* 换行后仍放不下（select_page 后极少发生）：整页淘汰重建 */
         LOG_WARN(SDL_LOG_CATEGORY_APPLICATION,
@@ -525,7 +547,7 @@ static struct glyph_entry* rasterize_glyph(struct text_context* context, Uint32 
         page_x = &context->pack_x[page];
         page_y = &context->pack_y[page];
         page_row_h = &context->pack_row_height[page];
-        if (*page_y + glyph_height > YIA_ATLAS_SIZE)
+        if (*page_y + cell_h > YIA_ATLAS_SIZE)
         {
             entry->used = 0;
             return NULL;
@@ -534,21 +556,22 @@ static struct glyph_entry* rasterize_glyph(struct text_context* context, Uint32 
 
     int atlas_x = *page_x;
     int atlas_y = *page_y;
-    *page_x += glyph_width + YIA_ATLAS_PADDING;
-    if (glyph_height > *page_row_h)
+    *page_x += cell_w + 1;
+    if (cell_h > *page_row_h)
     {
-        *page_row_h = glyph_height;
+        *page_row_h = cell_h;
     }
     entry->atlas_page = (Uint32)page;
     context->page_last_used[page] = ++context->page_tick;
 
-    entry->u0 = (float)atlas_x / (float)YIA_ATLAS_SIZE;
-    entry->v0 = (float)atlas_y / (float)YIA_ATLAS_SIZE;
-    entry->u1 = (float)(atlas_x + glyph_width) / (float)YIA_ATLAS_SIZE;
-    entry->v1 = (float)(atlas_y + glyph_height) / (float)YIA_ATLAS_SIZE;
+    /* UV 落在内部字形像素中心，避免采样到格子边缘和透明 padding */
+    entry->u0 = (float)(atlas_x + YIA_ATLAS_PADDING) / (float)YIA_ATLAS_SIZE + 0.5f / (float)YIA_ATLAS_SIZE;
+    entry->v0 = (float)(atlas_y + YIA_ATLAS_PADDING) / (float)YIA_ATLAS_SIZE + 0.5f / (float)YIA_ATLAS_SIZE;
+    entry->u1 = (float)(atlas_x + YIA_ATLAS_PADDING + glyph_width) / (float)YIA_ATLAS_SIZE - 0.5f / (float)YIA_ATLAS_SIZE;
+    entry->v1 = (float)(atlas_y + YIA_ATLAS_PADDING + glyph_height) / (float)YIA_ATLAS_SIZE - 0.5f / (float)YIA_ATLAS_SIZE;
 
-    /* 拷贝像素（尊重 FreeType 行距 pitch） */
-    if (ensure_pending_space(context, glyph_width * glyph_height) != 0)
+    /* 拷贝像素：整格先清零，再写字形；避免旧页/未初始化内存渗成污渍 */
+    if (ensure_pending_space(context, cell_w * cell_h) != 0)
     {
         LOG_WARN(SDL_LOG_CATEGORY_APPLICATION,
                  "render_text: pending 空间不足（U+%04X size %u）", codepoint, size);
@@ -560,23 +583,25 @@ static struct glyph_entry* rasterize_glyph(struct text_context* context, Uint32 
     pending->atlas_page = page;
     pending->atlas_x = atlas_x;
     pending->atlas_y = atlas_y;
-    pending->width = glyph_width;
-    pending->height = glyph_height;
+    pending->width = cell_w;
+    pending->height = cell_h;
     pending->data_offset = (Uint32)context->pending_pixels_used;
 
+    Uint8* cell = context->pending_pixels + context->pending_pixels_used;
+    memset(cell, 0, (size_t)cell_w * (size_t)cell_h);
     for (int row = 0; row < glyph_height; row++)
     {
         const Uint8* src = (const Uint8*)surface->pixels
                            + (size_t)(src_y + row) * surface->pitch
                            + (size_t)src_x * 4;
-        Uint8* dst = context->pending_pixels + context->pending_pixels_used
-                     + (size_t)row * glyph_width + (size_t)(src_x - minx);
+        Uint8* dst = cell + (size_t)(row + YIA_ATLAS_PADDING) * cell_w
+                     + YIA_ATLAS_PADDING + (size_t)(src_x - minx);
         for (int col = 0; col < copy_w; col++)
         {
             dst[col] = src[col * 4 + 3];   /* ARGB8888 内存序 [B,G,R,A]：alpha 在第 4 字节 */
         }
     }
-    context->pending_pixels_used += glyph_width * glyph_height;
+    context->pending_pixels_used += cell_w * cell_h;
     SDL_DestroySurface(surface);
 
     return entry;
@@ -776,7 +801,7 @@ static float draw_internal(struct text_context* context, struct render_context* 
     while (*cursor != '\0')
     {
         Uint32 codepoint = utils_utf8_next(&cursor);
-        if (codepoint == '\n' || codepoint == '\r')
+        if (text_is_invisible(codepoint) || codepoint == '\n' || codepoint == '\r')
         {
             continue;
         }
@@ -790,10 +815,19 @@ static float draw_internal(struct text_context* context, struct render_context* 
 
         if (entry->width > 0.0f && entry->height > 0.0f)
         {
-            render_gpu_push_text_quad(gpu,
-                                      pen_x + entry->bearing_x * scale,
-                                      baseline - entry->bearing_y * scale,
-                                      entry->width * scale, entry->height * scale,
+            float qx = pen_x + entry->bearing_x * scale;
+            float qy = baseline - entry->bearing_y * scale;
+            float qw = entry->width * scale;
+            float qh = entry->height * scale;
+            if (fabsf(scale - 1.0f) < 0.02f)
+            {
+                /* 1x 文本对齐整像素，避免双线性采样发虚/边缘脏点 */
+                qx = roundf(qx);
+                qy = roundf(qy);
+                qw = roundf(qw);
+                qh = roundf(qh);
+            }
+            render_gpu_push_text_quad(gpu, qx, qy, qw, qh,
                                       entry->u0, entry->v0, entry->u1, entry->v1,
                                       color, (float)entry->atlas_page);
         }
@@ -991,7 +1025,7 @@ static struct text_line_layout* line_layout_build(struct text_context* context,
     while (*cursor != '\0')
     {
         Uint32 codepoint = utils_utf8_next(&cursor);
-        if (codepoint == '\n' || codepoint == '\r')
+        if (text_is_invisible(codepoint) || codepoint == '\n' || codepoint == '\r')
         {
             continue;
         }
@@ -1027,6 +1061,13 @@ static struct text_line_layout* line_layout_build(struct text_context* context,
             q->u1 = entry->u1;
             q->v1 = entry->v1;
             q->page = (float)entry->atlas_page;
+            if (fabsf(scale - 1.0f) < 0.02f)
+            {
+                q->x = roundf(q->x);
+                q->y = roundf(q->y);
+                q->w = roundf(q->w);
+                q->h = roundf(q->h);
+            }
         }
         pen_x += entry->advance * scale;
     }

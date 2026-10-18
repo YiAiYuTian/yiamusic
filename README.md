@@ -37,6 +37,8 @@ handful of keyboard-first panels.
 
 `C` cycles themes. The old names `midnight / teal / violet / sakura` are accepted as aliases.
 
+The light themes carry their own backdrop art: ink washes and brush strokes for **ink**, glaze rings and crackle lines for **celadon**, layered mountain silhouettes for **dusk**, and branches with blossoms for **plum**.
+
 ## Build
 
 Requirements: **CMake ≥ 3.24**, a C17 compiler, **SDL3**, **SDL3_ttf**, **FFmpeg** (avformat,
