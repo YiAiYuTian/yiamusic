@@ -5,7 +5,7 @@ rem   cmake --preset msvc
 rem   cmake --build --preset msvc-release
 rem   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package_release.ps1 -Verify
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0.."
 
 where cmake >nul 2>nul
 if errorlevel 1 (

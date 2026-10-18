@@ -149,7 +149,11 @@ $MsNotice = @(
     'and d3dcompiler_47.dll are Microsoft redistributable components.',
     'They are not covered by the yiamusic MIT license; their use and',
     'redistribution are governed by the Microsoft Visual Studio license terms:',
-    'https://visualstudio.microsoft.com/license-terms/'
+    'https://visualstudio.microsoft.com/license-terms/',
+    '',
+    'These files are copied unmodified from the Visual Studio 2026 redistributable',
+    '(14.51.36231, x64 Microsoft.VC145.CRT). This notice is not a substitute for',
+    'the Microsoft license terms.'
 )
 Set-Content -Path (Join-Path $LicDir 'microsoft-runtime-NOTICE.txt') -Value $MsNotice -Encoding UTF8
 $Copied += 'licenses\microsoft-runtime-NOTICE.txt'
