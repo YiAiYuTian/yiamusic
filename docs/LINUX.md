@@ -43,7 +43,7 @@ scripts/package_linux.sh linux-gcc 1.1.1
 
 产物在仓库根 `dist/`（`build/` 只放 CMake 构建树与临时打包目录，脚本会自行清理）：
 
-- `yiamusic-<ver>-linux-<arch>.tar.gz`：运行时（`lib/yiamusic/` + `bin/yiamusic` 符号链接 + `yiamusic.ini` + `LICENSE` + `licenses/LINUX-THIRD-PARTY.txt`，不含 docs/sdk）
+- `yiamusic-<ver>-linux-<arch>.tar.gz`：运行时（`lib/yiamusic/` + `bin/yiamusic` 符号链接 + `yiamusic.ini` + `music/` + ` plugins/builtin_ui.so` + `LICENSE` + `licenses/LINUX-THIRD-PARTY.txt`，不含 docs/sdk）
 - 不再生成 deb 与独立 dev tar；插件开发包改用安装组件：
 
 ```bash

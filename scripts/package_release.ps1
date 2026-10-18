@@ -63,7 +63,7 @@ Get-ChildItem $Rel -File | Where-Object {
 $RelPlugins = Join-Path $Rel 'plugins'
 if (Test-Path $RelPlugins) {
     New-Item -ItemType Directory -Path (Join-Path $PkgDir 'plugins') -Force | Out-Null
-    Get-ChildItem $RelPlugins -Filter *.dll | ForEach-Object {
+    Get-ChildItem $RelPlugins -Filter *.dll | Where-Object { $_.Name -ne 'hello_plugin.dll' } | ForEach-Object {
         Copy-Item $_.FullName (Join-Path $PkgDir ("plugins\" + $_.Name))
         $Copied += ("plugins\" + $_.Name)
     }
@@ -77,14 +77,31 @@ Set-Content -Path (Join-Path $PkgDir 'music\README.txt') -Value @(
 ) -Encoding UTF8
 $Copied += 'music/README.txt'
 
-# ---------- 5. VC 运行时（/MD 动态 CRT） ----------
+# ---------- 5. VC 运行时（/MD 动态 CRT，优先 VS 2026 自带 redist） ----------
+$VcRedistDir = $null
+$candidates = @()
+if ($env:VCToolsRedistDir) { $candidates += $env:VCToolsRedistDir }
+if ($env:VSINSTALLDIR) { $candidates += (Join-Path $env:VSINSTALLDIR 'VC\Redist\MSVC') }
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+if (Test-Path $vswhere) {
+    $vsPath = & $vswhere -latest -products * -property installationPath
+    if ($vsPath) { $candidates += (Join-Path $vsPath 'VC\Redist\MSVC') }
+}
+foreach ($redistRoot in $candidates) {
+    if ([string]::IsNullOrWhiteSpace($redistRoot) -or !(Test-Path $redistRoot)) { continue }
+    $dirs = Get-ChildItem $redistRoot -Directory -ErrorAction SilentlyContinue |
+        ForEach-Object { Get-ChildItem $_.FullName -Directory -Filter 'x64' -ErrorAction SilentlyContinue } |
+        ForEach-Object { Get-ChildItem $_.FullName -Directory -Filter 'Microsoft.VC*.CRT' -ErrorAction SilentlyContinue }
+    $pick = $dirs | Select-Object -First 1
+    if ($pick) { $VcRedistDir = $pick.FullName; break }
+}
 foreach ($dll in @('vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll')) {
-    $src = Join-Path $env:WINDIR ('System32\' + $dll)
+    $src = if ($VcRedistDir) { Join-Path $VcRedistDir $dll } else { Join-Path $env:WINDIR ('System32\' + $dll) }
     if (Test-Path $src) {
         Copy-Item $src (Join-Path $PkgDir $dll)
         $Copied += $dll
     } else {
-        Write-Warning "System32 缺少 $dll —— 目标机需安装 VC++ 2015-2022 Redistributable（x64）"
+        Write-Warning "找不到 $dll —— 目标机需安装 VC++ 2026 Redistributable（x64）"
     }
 }
 

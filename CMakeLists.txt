@@ -359,12 +359,16 @@ install(TARGETS yiamusic yiacore
     RUNTIME DESTINATION "${YIA_RUNTIME_DIR}"
     LIBRARY DESTINATION "${YIA_RUNTIME_DIR}"
     COMPONENT runtime)
-install(TARGETS builtin_ui hello_plugin
+install(TARGETS builtin_ui
     RUNTIME DESTINATION "${YIA_PLUGIN_DIR}"
     LIBRARY DESTINATION "${YIA_PLUGIN_DIR}"
     COMPONENT runtime)
 install(FILES README.md yiamusic.ini LICENSE
     DESTINATION "${YIA_RUNTIME_DIR}"
+    COMPONENT runtime)
+install(FILES docs/MUSIC_README.txt
+    DESTINATION "${YIA_RUNTIME_DIR}/music"
+    RENAME README.txt
     COMPONENT runtime)
 if(UNIX)
     install(FILES licenses/LINUX-THIRD-PARTY.txt

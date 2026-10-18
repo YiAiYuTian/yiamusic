@@ -171,7 +171,7 @@ cmake --install build/msvc --prefix build/dist --config Release --component dev
 powershell -ExecutionPolicy Bypass -File scripts/package_release.ps1 -Verify
 ```
 
-产出 `dist/yiamusic-<版本>.zip`：exe + 运行时 DLL + `plugins/` + `music/` 占位说明 + README/`yiamusic.ini`/`LICENSE` + VC 运行时 + 第三方 `licenses/`（含组件清单与 Microsoft 运行时说明；不含 sdk/ 与 docs/）。
+产出 `dist/yiamusic-<版本>.zip`：exe + 全部运行时 DLL + `plugins/builtin_ui.dll`（不含 hello_plugin 示例）+ `music/` 占位说明 + README/`yiamusic.ini`/`LICENSE` + VS 2026 VC 运行时（vcruntime140/140_1/msvcp140 14.51）+ 第三方 `licenses/`（含组件清单与 Microsoft 运行时说明；不含 sdk/ 与 docs/）。
 Windows 上双击 exe 即可启动；构建与打包可双击根目录 `package.bat`（内部调用 `package_release.ps1`，因为 `.ps1` 默认双击只会用编辑器打开）。
 `-Verify` 会把 zip 解压到干净目录、写入 `default_volume = 0.0` 静音启动，确认进程存活且日志无 `ERROR` 后退出。
 
