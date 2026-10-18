@@ -1,6 +1,6 @@
 # yiamusic 插件开发文档
 
-面向插件开发者的完整指南。SDK 头文件：[`sdk/yia_plugin.h`](../sdk/yia_plugin.h)，
+面向插件开发者的完整指南。SDK 头文件：[`sdk/yia_plugin.h`](../sdk/yia_plugin.h) 与可选 UI 节点库 [`sdk/yia_ui.h`](../sdk/yia_ui.h)，
 完整可编译示例：[`examples/hello_plugin.c`](../examples/hello_plugin.c) 与
 [`src/plugins/builtin_ui.c`](../src/plugins/builtin_ui.c)（内置界面本身就是插件）。
 
@@ -219,6 +219,38 @@ api->open_url(host, "https://example.com/live.mp3");
 - `get_ui_text(key)`：内置文案表（zh/en，`lang = zh|en` 切换）的文本；**未知 key 原样返回**（插件可安全 fallback）。
 - 内置 UI 全部语义色与主要标签已走主题/文案表——插件用同一套 API 即可与内置界面风格一致。
 
+
+## 4.11 UI 节点与动画（SDK v17）
+
+`sdk/yia_ui.h` 是 header-only 节点库，不增加链接依赖；所有内存走宿主分配器。
+
+```c
+#include "yia_plugin.h"
+#include "yia_ui.h"
+
+static yia_ui_context ui;
+static yia_ui_node* root;
+
+// create 回调里：
+ui.api = api;
+ui.host = host;
+root = yia_ui_node_new(&ui, 0, NULL, NULL);
+yia_ui_node* panel = yia_ui_create_panel(&ui, 700,
+    400, 200, 480, 300, 14.0f, color);
+yia_ui_add_child(root, panel);
+
+// 每帧：
+yia_ui_update(&ui, root, dt);
+yia_ui_draw(&ui, root);
+```
+
+- z 越大越靠前，宿主用深度缓冲保证高 z 覆盖低 z；同 z 内保持提交顺序；
+- 节点回调里继续使用 `draw_*`，节点自动设置 layer/alpha/offset；
+- `yia_ui_animate()` 支持 alpha / offset_x / offset_y，缓动 `LINEAR / OUT_CUBIC / IN_OUT_CUBIC / OUT_BACK`；
+- `yia_ui_show()` 提供 fade + 8px 滑入；
+- `yia_ui_click()` 从高 z 向下命中；类型化工厂：panel/label/button/image，自定义用 `yia_ui_node_new()`。
+
+新 UI 挂到更高 z 即可被已有 UI 正确遮挡，不需要手工判断 `help_open`。
 ## 5. 性能核心：行布局缓存（line_layout_*，v4）
 
 **问题**：逐帧改字号 = 每帧文本重排（UTF-8 解码 + 字形查表 + 测量 + 顶点生成），

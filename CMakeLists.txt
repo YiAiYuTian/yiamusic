@@ -415,7 +415,7 @@ install(TARGETS builtin_ui hello_plugin
     LIBRARY DESTINATION "${YIA_DEV_PREFIX}/bin/plugins" COMPONENT dev)
 install(FILES yiamusic.ini README.md LICENSE
     DESTINATION "${YIA_DEV_PREFIX}/bin" COMPONENT dev)
-install(FILES sdk/yia_plugin.h
+install(FILES sdk/yia_plugin.h sdk/yia_ui.h
     DESTINATION "${YIA_DEV_PREFIX}/include/sdk" COMPONENT dev)
 install(FILES docs/PLUGIN_DEVELOPMENT.md
     DESTINATION "${YIA_DEV_PREFIX}/docs" COMPONENT dev)

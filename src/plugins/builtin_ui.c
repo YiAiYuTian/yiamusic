@@ -3547,7 +3547,7 @@ static void destroy(void* userdata)
     {
         yia_ui_destroy(&g_ui_ctx, g_ui_root);
         g_ui_root = NULL;
-        g_ui_empty = g_ui_base = g_ui_playlist = g_ui_lyrics = NULL;
+        g_ui_visual = g_ui_empty = g_ui_base = g_ui_playlist = g_ui_lyrics = NULL;
         g_ui_window = g_ui_settings = g_ui_eq = g_ui_fav = NULL;
         g_ui_info = g_ui_history = g_ui_toast = g_ui_lyrics_panel = NULL;
         g_ui_help = g_ui_debug = NULL;
