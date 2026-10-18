@@ -10,7 +10,7 @@
 #   2. 组装 build/release_pkg/yiamusic/：
 #        yiamusic.exe + yiacore.dll + 全部第三方运行时 DLL（SDL3/FFmpeg/FreeType…）
 #        plugins/（插件 DLL）+ music/（空，首次运行自动扫描）
-#        README.md / yiamusic.ini / yiamusic.bat（不含 docs/ 与 sdk/）
+#        README.md / yiamusic.ini（不含 docs/ 与 sdk/）
 #        vcruntime140 / vcruntime140_1 / msvcp140（/MD 动态 CRT，取自 System32）
 #        licenses/（第三方版权 + 组件清单 + Microsoft 运行时说明）
 #        项目根 LICENSE*（若存在；不存在则放一份说明占位）
@@ -162,8 +162,7 @@ if ($ProjLicenses) {
 # ---------- 7.5 文档与示例配置（用户开箱即用 / 插件开发参考） ----------
 $DocFiles = @(
     @{ Src = (Join-Path $Root 'README.md');     Dst = 'README.md' },
-    @{ Src = (Join-Path $Root 'yiamusic.ini');  Dst = 'yiamusic.ini' },
-    @{ Src = (Join-Path $Root 'yiamusic.bat');  Dst = 'yiamusic.bat' }
+    @{ Src = (Join-Path $Root 'yiamusic.ini');  Dst = 'yiamusic.ini' }
 )
 foreach ($doc in $DocFiles) {
     if (Test-Path $doc.Src) {

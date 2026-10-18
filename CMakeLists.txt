@@ -366,11 +366,7 @@ install(TARGETS builtin_ui hello_plugin
 install(FILES README.md yiamusic.ini LICENSE
     DESTINATION "${YIA_RUNTIME_DIR}"
     COMPONENT runtime)
-if(WIN32)
-    install(FILES yiamusic.bat
-        DESTINATION "${YIA_RUNTIME_DIR}"
-        COMPONENT runtime)
-else()
+if(UNIX)
     install(FILES licenses/LINUX-THIRD-PARTY.txt
         DESTINATION "${YIA_RUNTIME_DIR}/licenses"
         COMPONENT runtime)

@@ -161,7 +161,7 @@ cmake --install build/msvc --prefix build/dist --config Release --component runt
 cmake --install build/msvc --prefix build/dist --config Release --component dev
 ```
 
-- `bin/` —— **运行时**：`yiamusic.exe` + `yiacore.dll` + 全部运行时 DLL（SDL3/FFmpeg/freetype 等）+ `plugins/` + `yiamusic.ini` + `yiamusic.bat` + `LICENSE`，可直接运行。
+- `bin/` —— **运行时**：`yiamusic.exe` + `yiacore.dll` + 全部运行时 DLL（SDL3/FFmpeg/freetype 等）+ `plugins/` + `yiamusic.ini` + `LICENSE`，可直接运行。
 - `plugin-dev/` —— **插件开发包**：`bin/yiacore.dll`、`lib/yiacore.lib`、`include/sdk/yia_plugin.h`、`docs/`（开发文档 + hello_plugin 示例源码）、`lib/cmake/yiacore/`（`find_package(yiacore)` 支持）。
 
 ### 一键发布包（zip）
@@ -170,8 +170,8 @@ cmake --install build/msvc --prefix build/dist --config Release --component dev
 powershell -ExecutionPolicy Bypass -File scripts/package_release.ps1 -Verify
 ```
 
-产出 `dist/yiamusic-<版本>.zip`：exe + 运行时 DLL + `plugins/` + `music/` 占位说明 + README/`yiamusic.ini`/`yiamusic.bat`/`LICENSE` + VC 运行时 + 第三方 `licenses/`（含组件清单与 Microsoft 运行时说明；不含 sdk/ 与 docs/）。
-`yiamusic.bat` 只是“切到当前目录再启动 exe”的便捷入口，双击 exe 本身也能启动。
+产出 `dist/yiamusic-<版本>.zip`：exe + 运行时 DLL + `plugins/` + `music/` 占位说明 + README/`yiamusic.ini`/`LICENSE` + VC 运行时 + 第三方 `licenses/`（含组件清单与 Microsoft 运行时说明；不含 sdk/ 与 docs/）。
+Windows 上双击 exe 即可启动；构建与打包可双击根目录 `package.bat`（内部调用 `package_release.ps1`，因为 `.ps1` 默认双击只会用编辑器打开）。
 `-Verify` 会把 zip 解压到干净目录、写入 `default_volume = 0.0` 静音启动，确认进程存活且日志无 `ERROR` 后退出。
 
 Windows 插件开发包单独打包：
