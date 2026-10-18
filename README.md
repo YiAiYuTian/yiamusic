@@ -155,14 +155,14 @@ cmake --preset msvc && cmake --build --preset msvc-release
 `cmake --install` 可输出两套包（默认前缀可改，例如 `--prefix build/dist`）：
 
 ```bat
-:: 运行时组件（bin/ + plugins/ + 文档）
+:: 运行时组件（bin/ + plugins/，不含 docs/sdk）
 cmake --install build/msvc --prefix build/dist --config Release --component runtime
 :: 插件开发包（plugin-dev/）
 cmake --install build/msvc --prefix build/dist --config Release --component dev
 ```
 
-- `bin/` —— **测试包**：`yiamusic.exe` + `yiacore.dll` + 全部运行时 DLL（SDL3/FFmpeg/freetype 等）+ `plugins/`（builtin_ui、hello_plugin），可直接运行。
-- `plugin-dev/` —— **插件开发包**：`bin/yiacore.dll`、`lib/yiacore.lib`、`include/sdk/yia_plugin.h`（SDK 唯一头，日志/内存等能力全在 `yia_host_api` 表内）、`docs/`（开发文档 + hello_plugin 示例源码）、`lib/cmake/yiacore/`（`find_package(yiacore)` 支持）。
+- `bin/` —— **运行时**：`yiamusic.exe` + `yiacore.dll` + 全部运行时 DLL（SDL3/FFmpeg/freetype 等）+ `plugins/` + `yiamusic.ini` + `yiamusic.bat` + `LICENSE`，可直接运行。
+- `plugin-dev/` —— **插件开发包**：`bin/yiacore.dll`、`lib/yiacore.lib`、`include/sdk/yia_plugin.h`、`docs/`（开发文档 + hello_plugin 示例源码）、`lib/cmake/yiacore/`（`find_package(yiacore)` 支持）。
 
 ### 一键发布包（zip）
 
@@ -170,7 +170,8 @@ cmake --install build/msvc --prefix build/dist --config Release --component dev
 powershell -ExecutionPolicy Bypass -File scripts/package_release.ps1 -Verify
 ```
 
-产出 `build/release_pkg/yiamusic-<版本>.zip`：exe + 运行时 DLL + `plugins/` + `music/` 占位说明 + README/示例 ini/插件开发文档/SDK 头 + VC 运行时 + 第三方 licenses。
+产出 `dist/yiamusic-<版本>.zip`：exe + 运行时 DLL + `plugins/` + `music/` 占位说明 + README/`yiamusic.ini`/`yiamusic.bat`/`LICENSE` + VC 运行时 + 第三方 `licenses/`（含组件清单与 Microsoft 运行时说明；不含 sdk/ 与 docs/）。
+`yiamusic.bat` 只是“切到当前目录再启动 exe”的便捷入口，双击 exe 本身也能启动。
 `-Verify` 会把 zip 解压到干净目录、写入 `default_volume = 0.0` 静音启动，确认进程存活且日志无 `ERROR` 后退出。
 
 Windows 插件开发包单独打包：

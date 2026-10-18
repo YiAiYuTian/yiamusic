@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $Root = Split-Path -Parent $PSScriptRoot
 $Build = Join-Path $Root 'build\msvc'
 $Stage = Join-Path $Root 'build\release_pkg\dev-stage'
-$OutDir = Join-Path $Root 'build\dev_pkg'
+$OutDir = Join-Path $Root 'dist'
 
 if (-not $Version) {
     $m = Select-String -Path (Join-Path $Root 'CMakeLists.txt') -Pattern '^\s*VERSION\s+([0-9.]+)' | Select-Object -First 1

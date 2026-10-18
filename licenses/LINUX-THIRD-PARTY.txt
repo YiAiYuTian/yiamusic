@@ -1,0 +1,20 @@
+yiamusic Linux runtime - third-party components
+===============================================
+
+Linux 运行时包不捆绑第三方库，而是动态链接系统库；对应发行版包负责其许可与更新。
+本文件用于说明依赖与上游许可证，完整文本见各项目仓库/发行版包。
+
+SDL3 x.y        zlib license            https://github.com/libsdl-org/SDL
+SDL3_ttf x.y    zlib license            https://github.com/libsdl-org/SDL_ttf
+FFmpeg x.y      LGPL-2.1-or-later       https://ffmpeg.org/legal.html
+FreeType x.y    FTL / GPLv2             https://freetype.org/license.html
+HarfBuzz x.y    MIT                     https://github.com/harfbuzz/harfbuzz
+zlib            zlib license            https://zlib.net/
+bzip2           BSD-style               https://sourceware.org/bzip2/
+libpng          libpng license          http://www.libpng.org/
+Brotli          MIT                     https://github.com/google/brotli
+libdbus         AFL-2.1 / GPLv2+        https://www.freedesktop.org/wiki/Software/dbus/
+
+说明：
+- 项目自身许可为 MIT，完整文本见包内 LICENSE。
+- FFmpeg 以 LGPL-2.1-or-later 动态链接；如发行版启用 GPL 组件，以发行版实际构建为准。

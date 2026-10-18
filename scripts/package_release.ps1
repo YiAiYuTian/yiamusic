@@ -10,9 +10,9 @@
 #   2. 组装 build/release_pkg/yiamusic/：
 #        yiamusic.exe + yiacore.dll + 全部第三方运行时 DLL（SDL3/FFmpeg/FreeType…）
 #        plugins/（插件 DLL）+ music/（空，首次运行自动扫描）
-#        README.md / yiamusic.example.ini / docs/PLUGIN_DEVELOPMENT.md / sdk/yia_plugin.h
+#        README.md / yiamusic.ini / yiamusic.bat（不含 docs/ 与 sdk/）
 #        vcruntime140 / vcruntime140_1 / msvcp140（/MD 动态 CRT，取自 System32）
-#        licenses/（vcpkg 自带的第三方版权文件：SDL zlib、FFmpeg LGPL、FreeType 等）
+#        licenses/（第三方版权 + 组件清单 + Microsoft 运行时说明）
 #        项目根 LICENSE*（若存在；不存在则放一份说明占位）
 #   3. 压缩为 build/release_pkg/yiamusic-<版本>.zip 并校验
 #   4. -Verify：解压到干净目录、静音启动、检查日志无 ERROR 后退出
@@ -102,6 +102,41 @@ foreach ($pkg in @('sdl3', 'sdl3-ttf', 'ffmpeg', 'freetype', 'harfbuzz', 'brotli
     }
 }
 
+# ---------- 6.5 第三方组件清单与 Microsoft 运行时说明 ----------
+$Manifest = @(
+    'yiamusic Windows runtime - bundled third-party components',
+    '',
+    'SDL3            3.4.8    zlib license',
+    'SDL3_ttf        3.2.2    zlib license',
+    'FFmpeg          9.0.1    LGPL-2.1-or-later (vcpkg default features, no GPL-only components)',
+    'FreeType        2.14.3   FreeType License / GPLv2 dual',
+    'HarfBuzz        14.4.0   MIT',
+    'Brotli          1.2.0    MIT',
+    'bzip2           1.0.8    BSD-style',
+    'libpng          1.6.58   libpng license',
+    'zlib            1.3.2    zlib license',
+    'plutosvg        0.0.8    MIT',
+    'plutovg        1.3.3    MIT',
+    '',
+    'Full license texts are in this licenses/ directory.',
+    'FFmpeg source: https://ffmpeg.org/ (LGPL requires that users can relink;',
+    'the FFmpeg libraries are shipped as separate DLLs for that reason).'
+)
+Set-Content -Path (Join-Path $LicDir 'COMPONENTS.txt') -Value $Manifest -Encoding UTF8
+$Copied += 'licenses\COMPONENTS.txt'
+
+$MsNotice = @(
+    'Microsoft redistributable components',
+    '',
+    'vcruntime140.dll, vcruntime140_1.dll, msvcp140.dll',
+    'and d3dcompiler_47.dll are Microsoft redistributable components.',
+    'They are not covered by the yiamusic MIT license; their use and',
+    'redistribution are governed by the Microsoft Visual Studio license terms:',
+    'https://visualstudio.microsoft.com/license-terms/'
+)
+Set-Content -Path (Join-Path $LicDir 'microsoft-runtime-NOTICE.txt') -Value $MsNotice -Encoding UTF8
+$Copied += 'licenses\microsoft-runtime-NOTICE.txt'
+
 # ---------- 7. 项目自带许可（LICENSE*） ----------
 $ProjLicenses = Get-ChildItem $Root -File -Filter '*LICENSE*' -ErrorAction SilentlyContinue
 if ($ProjLicenses) {
@@ -126,10 +161,9 @@ if ($ProjLicenses) {
 
 # ---------- 7.5 文档与示例配置（用户开箱即用 / 插件开发参考） ----------
 $DocFiles = @(
-    @{ Src = (Join-Path $Root 'README.md');                     Dst = 'README.md' },
-    @{ Src = (Join-Path $Root 'yiamusic.example.ini');          Dst = 'yiamusic.example.ini' },
-    @{ Src = (Join-Path $Root 'docs\PLUGIN_DEVELOPMENT.md');    Dst = 'docs\PLUGIN_DEVELOPMENT.md' },
-    @{ Src = (Join-Path $Root 'sdk\yia_plugin.h');              Dst = 'sdk\yia_plugin.h' }
+    @{ Src = (Join-Path $Root 'README.md');     Dst = 'README.md' },
+    @{ Src = (Join-Path $Root 'yiamusic.ini');  Dst = 'yiamusic.ini' },
+    @{ Src = (Join-Path $Root 'yiamusic.bat');  Dst = 'yiamusic.bat' }
 )
 foreach ($doc in $DocFiles) {
     if (Test-Path $doc.Src) {
@@ -140,16 +174,7 @@ foreach ($doc in $DocFiles) {
     }
 }
 
-# README 内嵌的界面预览（docs/images/*.png）：解压后直接可看，避免图片断链
-$ImagesDir = Join-Path $Root 'docs\images'
-if (Test-Path $ImagesDir) {
-    $imagesDst = Join-Path $PkgDir 'docs\images'
-    New-Item -ItemType Directory -Path $imagesDst -Force | Out-Null
-    Get-ChildItem $ImagesDir -Filter *.png | ForEach-Object {
-        Copy-Item $_.FullName (Join-Path $imagesDst $_.Name)
-        $Copied += ('docs\images\' + $_.Name)
-    }
-}
+
 
 # ---------- 8. 版本号 + 压缩 zip ----------
 $ver = $Version
@@ -158,7 +183,9 @@ if (!$ver) {
     if ($LASTEXITCODE -eq 0 -and $gitHash) { $ver = 'git-' + $gitHash }
     else { $ver = (Get-Date -Format 'yyyyMMdd') }
 }
-$Zip = Join-Path $PkgRoot ("yiamusic-" + $ver + '.zip')
+$DistDir = Join-Path $Root 'dist'
+New-Item -ItemType Directory -Path $DistDir -Force | Out-Null
+$Zip = Join-Path $DistDir ("yiamusic-" + $ver + '.zip')
 Compress-Archive -Path $PkgDir -DestinationPath $Zip -CompressionLevel Optimal -Force
 
 # ---------- 9. 校验与清单 ----------
@@ -208,4 +235,4 @@ Write-Host "--------------------------------------------------"
 Write-Host "内容清单（$($Copied.Count) 项）："
 $Copied | Sort-Object | ForEach-Object { Write-Host ("  - {0}" -f $_) }
 Write-Host "===================================================="
-Write-Host "提示：若项目根添加了 LICENSE 文件，重跑本脚本即会将其打包。"
+Write-Host "项目许可：LICENSE（MIT，随包分发）；第三方许可：licenses/。"

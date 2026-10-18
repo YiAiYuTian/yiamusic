@@ -2,6 +2,7 @@
 build/
 install/
 out/
+dist/
 
 # 本地音乐库（体积大、含版权内容；着色器源在 src/shaders/，不在此目录）
 assets/
@@ -12,8 +13,7 @@ assets/
 CMakeUserPresets.json
 compile_commands.json
 
-# 运行时生成
-yiamusic.ini
+# 运行时生成（yiamusic.ini 是随仓库分发的默认配置，不忽略）
 yiamusic.settings
 yiamusic.state
 yiamusic.log

@@ -363,15 +363,18 @@ install(TARGETS builtin_ui hello_plugin
     RUNTIME DESTINATION "${YIA_PLUGIN_DIR}"
     LIBRARY DESTINATION "${YIA_PLUGIN_DIR}"
     COMPONENT runtime)
-install(FILES README.md yiamusic.example.ini
+install(FILES README.md yiamusic.ini LICENSE
     DESTINATION "${YIA_RUNTIME_DIR}"
     COMPONENT runtime)
-install(DIRECTORY docs/images
-    DESTINATION "${YIA_RUNTIME_DIR}/docs"
-    COMPONENT runtime)
-install(FILES docs/CHANGELOG.md docs/RELEASE_NOTES_1.1.1.md
-    DESTINATION "${YIA_RUNTIME_DIR}/docs"
-    COMPONENT runtime)
+if(WIN32)
+    install(FILES yiamusic.bat
+        DESTINATION "${YIA_RUNTIME_DIR}"
+        COMPONENT runtime)
+else()
+    install(FILES licenses/LINUX-THIRD-PARTY.txt
+        DESTINATION "${YIA_RUNTIME_DIR}/licenses"
+        COMPONENT runtime)
+endif()
 
 if(UNIX)
     # /usr/bin/yiamusic -> ../lib/yiamusic/yiamusic（安装前缀为 /usr 时即标准路径）
@@ -421,7 +424,7 @@ install(EXPORT yiacoreTargets
     DESTINATION "${YIA_DEV_PREFIX}/lib/cmake/yiacore"
     COMPONENT dev)
 configure_package_config_file(
-    scripts/yiacoreConfig.cmake.in
+    cmake/yiacoreConfig.cmake.in
     "${CMAKE_CURRENT_BINARY_DIR}/yiacoreConfig.cmake"
     INSTALL_DESTINATION "${YIA_DEV_PREFIX}/lib/cmake/yiacore")
 write_basic_package_version_file(

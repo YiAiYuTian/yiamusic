@@ -41,9 +41,9 @@ cmake --preset linux-gcc -DGLSLANG_VALIDATOR=/path/to/glslangValidator
 scripts/package_linux.sh linux-gcc 1.1.1
 ```
 
-产物在 `build/package/out/`：
+产物在仓库根 `dist/`（`build/` 只放 CMake 构建树与临时打包目录，脚本会自行清理）：
 
-- `yiamusic-<ver>-linux-<arch>.tar.gz`：自包含运行时（`lib/yiamusic/` + `bin/yiamusic` 符号链接）
+- `yiamusic-<ver>-linux-<arch>.tar.gz`：运行时（`lib/yiamusic/` + `bin/yiamusic` 符号链接 + `yiamusic.ini` + `LICENSE` + `licenses/LINUX-THIRD-PARTY.txt`，不含 docs/sdk）
 - `yiamusic-<ver>-dev-linux-<arch>.tar.gz`：插件开发包（`plugin-dev/`：SDK 头、`libyiacore.so`、CMake config、示例插件、开发文档）
 - `yiamusic_<ver>_<arch>.deb`：CPack 生成，安装到 `/usr/lib/yiamusic`、`/usr/bin/yiamusic`，依赖由 `dpkg-shlibdeps` 自动计算
 
