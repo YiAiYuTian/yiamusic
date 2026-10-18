@@ -250,7 +250,7 @@ yia_ui_draw(&ui, root);
 - `yia_ui_show()` 提供 fade + 8px 滑入 + 0.96→1 缩放；
 - `yia_ui_click()` 从高 z 向下命中；`yia_ui_pointer()` 维护 pressed/focused，只有同一节点按下并抬起才触发 click；button 自动绘制 hover/pressed/disabled 与焦点描边；`yia_ui_set_disabled()` 可禁用。类型化工厂：panel/label/button/image，自定义用 `yia_ui_node_new()`。
 
-新 UI 挂到更高 z 即可被已有 UI 正确遮挡，不需要手工判断 `help_open`。
+新 UI 挂到更高 z 即可被已有 UI 正确遮挡，不需要手工判断 `help_open`。截图自动化可用环境变量 `YIA_UI_OPEN=help|settings|eq|favorites|history|lyrics|list` 启动时直接打开对应面板。
 ## 5. 性能核心：行布局缓存（line_layout_*，v4）
 
 **问题**：逐帧改字号 = 每帧文本重排（UTF-8 解码 + 字形查表 + 测量 + 顶点生成），

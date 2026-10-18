@@ -3487,6 +3487,24 @@ static void on_draw(void* userdata, void* host_ptr, float window_w, float window
     (void)userdata;
     (void)host_ptr;
 
+    /* 截图/自动化辅助：YIA_UI_OPEN=help|settings|eq|favorites|history|lyrics|list
+       启动后直接打开对应面板，便于无键盘焦点时做遮挡截图矩阵。 */
+    static int open_applied;
+    if (!open_applied)
+    {
+        const char* open = getenv("YIA_UI_OPEN");
+        if (open != NULL && open[0] != '\0')
+        {
+            if (strcmp(open, "help") == 0) g_help_open = 1;
+            else if (strcmp(open, "settings") == 0) g_settings_open = 1;
+            else if (strcmp(open, "eq") == 0) g_eq_open = 1;
+            else if (strcmp(open, "favorites") == 0) g_fav_open = 1;
+            else if (strcmp(open, "history") == 0) g_history_open = 1;
+            else if (strcmp(open, "lyrics") == 0) g_lyrics_panel_open = 1;
+            else if (strcmp(open, "list") == 0) LIST_OPEN = 1;
+        }
+        open_applied = 1;
+    }
     /* 截图/自动化辅助：YIA_UI_QUERY 预置过滤查询（无键盘焦点也能看到过滤结果与高亮） */
     static int test_query_applied;
     if (!test_query_applied)
