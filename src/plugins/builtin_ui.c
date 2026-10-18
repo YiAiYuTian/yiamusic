@@ -185,6 +185,8 @@ static yia_ui_node* g_ui_base;
 static yia_ui_node* g_ui_playlist;
 static yia_ui_node* g_ui_lyrics;
 static yia_ui_node* g_ui_window;
+static yia_ui_node* g_ui_win_min;
+static yia_ui_node* g_ui_win_close;
 static yia_ui_node* g_ui_settings;
 static yia_ui_node* g_ui_eq;
 static yia_ui_node* g_ui_fav;
@@ -3373,6 +3375,18 @@ static void ui_node_help(yia_ui_context* ctx, yia_ui_node* node, void* user)
     ui_panels_draw_help(host, api, &g_layout, 1);
 }
 
+static void ui_node_min_click(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
+    api->minimize_window(host);
+}
+
+static void ui_node_close_click(yia_ui_context* ctx, yia_ui_node* node, void* user)
+{
+    (void)ctx; (void)node; (void)user;
+    api->request_quit(host);
+}
+
 static void ui_node_debug(yia_ui_context* ctx, yia_ui_node* node, void* user)
 {
     (void)ctx; (void)node; (void)user;
@@ -3422,6 +3436,19 @@ static void render_frame(double time)
     ui_sync(g_ui_playlist, !g_help_open, 0);
     ui_sync(g_ui_lyrics, !LIST_OPEN && !hide_text_layers, 0);
     ui_sync(g_ui_window, 1, 0);
+    {
+        float s = UI_SCALE;
+        float size = 26.0f * s;
+        float gap = 6.0f * s;
+        float close_x = (float)g_layout.width - 16.0f * s - size;
+        float min_x = close_x - size - gap;
+        float wy = 18.0f * s;
+        if (g_ui_win_min != NULL) yia_ui_set_rect(g_ui_win_min, min_x, wy, size, size);
+        if (g_ui_win_close != NULL) yia_ui_set_rect(g_ui_win_close, close_x, wy, size, size);
+        int win_visible = !LIST_OPEN && !any_overlay_open();
+        ui_sync(g_ui_win_min, win_visible, 0);
+        ui_sync(g_ui_win_close, win_visible, 0);
+    }
     ui_sync(g_ui_settings, g_settings_open, 1);
     ui_sync(g_ui_eq, g_eq_open, 1);
     ui_sync(g_ui_fav, g_fav_open, 1);
@@ -3431,6 +3458,24 @@ static void render_frame(double time)
     ui_sync(g_ui_lyrics_panel, g_lyrics_panel_open, 1);
     ui_sync(g_ui_help, g_help_open, 1);
     ui_sync(g_ui_debug, ui_debug_on(), 0);
+
+    /* 模态浮层覆盖全屏：命中测试阻断下层，点击面板外不会误触底栏/列表 */
+    yia_ui_node* modals[] = { g_ui_settings, g_ui_eq, g_ui_fav, g_ui_info,
+                              g_ui_history, g_ui_help, g_ui_lyrics_panel };
+    for (size_t mi = 0; mi < sizeof(modals) / sizeof(modals[0]); mi++)
+    {
+        if (modals[mi] != NULL && modals[mi]->visible)
+        {
+            modals[mi]->modal = 1;
+            yia_ui_set_rect(modals[mi], 0.0f, 0.0f,
+                            (float)g_layout.width, (float)g_layout.height);
+        }
+    }
+
+    if (MOUSE_PRESSED && MOUSE_INSIDE)
+    {
+        yia_ui_click(&g_ui_ctx, g_ui_root, MOUSE_X, MOUSE_Y);
+    }
 
     yia_ui_draw(&g_ui_ctx, g_ui_root);
 }
@@ -3534,6 +3579,10 @@ static void* create(const yia_host_api* host_api, void* host_ptr, uint32_t host_
     YIA_UI_NODE(g_ui_help, 750, ui_node_help);
     YIA_UI_NODE(g_ui_toast, 800, ui_node_toast);
     YIA_UI_NODE(g_ui_window, 900, ui_node_window);
+    YIA_UI_NODE(g_ui_win_min, 901, NULL);
+    YIA_UI_NODE(g_ui_win_close, 901, NULL);
+    if (g_ui_win_min != NULL) g_ui_win_min->on_click = ui_node_min_click;
+    if (g_ui_win_close != NULL) g_ui_win_close->on_click = ui_node_close_click;
     YIA_UI_NODE(g_ui_debug, 950, ui_node_debug);
 #undef YIA_UI_NODE
 
