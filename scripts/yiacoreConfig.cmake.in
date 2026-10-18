@@ -1,0 +1,20 @@
+@PACKAGE_INIT@
+
+# yiamusic 插件开发包（yiacore）
+# 用法（插件工程）：
+#   find_package(yiacore CONFIG REQUIRED)
+#   target_link_libraries(my_plugin PRIVATE yia::yiacore)
+#   # 自动获得：include 路径（sdk/ + utils/）、YIA_LOGGER_DLL_IMPORT 定义
+#   # 运行时需要 yiacore.dll（plugin-dev/bin/），放进 exe 同目录或 PATH
+
+include("${CMAKE_CURRENT_LIST_DIR}/yiacoreTargets.cmake")
+
+# 补 include 路径：本 config 位于 <包根>/lib/cmake/yiacore，
+# 向上 3 级即插件开发包根目录（PACKAGE_PREFIX_DIR 对非标准布局推导不可靠）
+get_filename_component(_yia_pkg_root "${CMAKE_CURRENT_LIST_DIR}" DIRECTORY)
+get_filename_component(_yia_pkg_root "${_yia_pkg_root}" DIRECTORY)
+get_filename_component(_yia_pkg_root "${_yia_pkg_root}" DIRECTORY)
+set_property(TARGET yia::yiacore APPEND PROPERTY INTERFACE_INCLUDE_DIRECTORIES
+    "${_yia_pkg_root}/include/sdk")
+
+check_required_components(yiacore)

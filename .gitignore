@@ -1,0 +1,26 @@
+# 构建产物
+build/
+install/
+out/
+
+# 本地音乐库（体积大、含版权内容；shader 源已移到 shaders/）
+assets/
+
+# IDE / 本地覆盖
+.vscode/
+.idea/
+CMakeUserPresets.json
+compile_commands.json
+
+# 运行时生成
+yiamusic.ini
+yiamusic.settings
+yiamusic.state
+yiamusic.log
+eq_presets.cfg
+playlist.m3u8
+crash-*.dmp
+
+# 系统杂项
+.DS_Store
+Thumbs.db
