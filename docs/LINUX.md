@@ -6,7 +6,7 @@
 sudo apt install build-essential cmake ninja-build pkg-config \
     libsdl3-dev libsdl3-ttf-dev \
     libavformat-dev libavcodec-dev libavutil-dev libswresample-dev libswscale-dev \
-    libfreetype-dev libdbus-1-dev glslang-tools dpkg-dev
+    libfreetype-dev libdbus-1-dev glslang-tools
 # 中文歌词/界面字体（可选但推荐）
 sudo apt install fonts-noto-cjk
 ```
@@ -44,8 +44,14 @@ scripts/package_linux.sh linux-gcc 1.1.1
 产物在仓库根 `dist/`（`build/` 只放 CMake 构建树与临时打包目录，脚本会自行清理）：
 
 - `yiamusic-<ver>-linux-<arch>.tar.gz`：运行时（`lib/yiamusic/` + `bin/yiamusic` 符号链接 + `yiamusic.ini` + `LICENSE` + `licenses/LINUX-THIRD-PARTY.txt`，不含 docs/sdk）
-- `yiamusic-<ver>-dev-linux-<arch>.tar.gz`：插件开发包（`plugin-dev/`：SDK 头、`libyiacore.so`、CMake config、示例插件、开发文档）
-- `yiamusic_<ver>_<arch>.deb`：CPack 生成，安装到 `/usr/lib/yiamusic`、`/usr/bin/yiamusic`，依赖由 `dpkg-shlibdeps` 自动计算
+- 不再生成 deb 与独立 dev tar；插件开发包改用安装组件：
+
+```bash
+cmake --install build/linux-gcc --prefix build/dev --component dev
+cd build/dev/plugin-dev/sample
+cmake -S . -B build && cmake --build build
+cmake --build build --target run
+```
 
 运行时包不内置 FFmpeg/SDL3，依赖系统库；Windows 包才带全部 DLL。
 

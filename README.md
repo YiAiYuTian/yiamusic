@@ -124,10 +124,10 @@ CMake 不使用 find_package，而是直接把 vcpkg 已安装树中的库定义
 sudo apt install build-essential cmake ninja-build pkg-config \
     libsdl3-dev libsdl3-ttf-dev libavformat-dev libavcodec-dev \
     libavutil-dev libswresample-dev libswscale-dev libfreetype-dev libdbus-1-dev \
-    glslang-tools dpkg-dev
+    glslang-tools
 cmake --preset linux-gcc && cmake --build --preset linux-gcc
 ctest --test-dir build/linux-gcc --output-on-failure
-scripts/package_linux.sh linux-gcc 1.1.1   # runtime tar.gz + dev tar.gz + deb
+scripts/package_linux.sh linux-gcc 1.1.1   # 只生成运行时 tar.gz
 ```
 
 Linux 走 pkg-config（SDL3/SDL3_ttf/FFmpeg/freetype），HLSL 在构建期由 `glslangValidator` 生成 SPIR-V；插件加载为 `dlopen` + `plugins/*.so`。
@@ -162,7 +162,7 @@ cmake --install build/msvc --prefix build/dist --config Release --component dev
 ```
 
 - `bin/` —— **运行时**：`yiamusic.exe` + `yiacore.dll` + 全部运行时 DLL（SDL3/FFmpeg/freetype 等）+ `plugins/` + `yiamusic.ini` + `LICENSE`，可直接运行。
-- `plugin-dev/` —— **插件开发包**：`bin/yiacore.dll`、`lib/yiacore.lib`、`include/sdk/yia_plugin.h`、`docs/`（开发文档 + hello_plugin 示例源码）、`lib/cmake/yiacore/`（`find_package(yiacore)` 支持）。
+- `plugin-dev/` —— **插件开发包**：可直接运行的 `bin/yiamusic(.exe)` + `bin/plugins/` + `bin/yiamusic.ini`，`lib/yiacore.lib`/`libyiacore.so`、`include/sdk/yia_plugin.h`、`lib/cmake/yiacore/`，以及 `sample/`（find_package + 构建示例插件 + `run` 目标）。
 
 ### 一键发布包（zip）
 
@@ -174,16 +174,31 @@ powershell -ExecutionPolicy Bypass -File scripts/package_release.ps1 -Verify
 Windows 上双击 exe 即可启动；构建与打包可双击根目录 `package.bat`（内部调用 `package_release.ps1`，因为 `.ps1` 默认双击只会用编辑器打开）。
 `-Verify` 会把 zip 解压到干净目录、写入 `default_volume = 0.0` 静音启动，确认进程存活且日志无 `ERROR` 后退出。
 
-Windows 插件开发包单独打包：
+插件开发包统一用 CMake install 组件（不再是单独 zip）：
 
 ```bat
-powershell -ExecutionPolicy Bypass -File scripts/package_dev.ps1
+:: Windows
+cmake --install build/msvc --prefix build/dev --config Release --component dev
 ```
 
-Linux 一次生成运行时 tar.gz、开发包 tar.gz 与 deb：
+```bash
+# Linux
+cmake --install build/linux-gcc --prefix build/dev --component dev
+```
+
+安装出的 `plugin-dev/` 自带可运行的 `bin/yiamusic(.exe)`、`plugins/`、SDK/CMake config 和 `sample/`：
 
 ```bash
-scripts/package_linux.sh linux-gcc 1.1.1
+cd plugin-dev/sample
+cmake -S . -B build
+cmake --build build
+cmake --build build --target run   # 启动 yiamusic，sample_plugin 已复制到 bin/plugins
+```
+
+运行时包只保留 exe 本体：
+
+```bash
+scripts/package_linux.sh linux-gcc 1.1.1   # 只生成 dist/yiamusic-<ver>-linux-<arch>.tar.gz
 ```
 
 第三方插件工程用法（已端到端验证）：

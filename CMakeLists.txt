@@ -403,17 +403,27 @@ if(WIN32)
         DESTINATION bin CONFIGURATIONS Debug COMPONENT runtime)
 endif()
 
-# ---- 插件开发包 ----
+# ---- 插件开发包（cmake --install --component dev） ----
+# 目标：安装目录自身即可运行，且 sample/ 里 find_package + build + run 一条龙
 install(TARGETS yiacore EXPORT yiacoreTargets
     ARCHIVE DESTINATION "${YIA_DEV_PREFIX}/lib" COMPONENT dev
     LIBRARY DESTINATION "${YIA_DEV_PREFIX}/lib" COMPONENT dev
     RUNTIME DESTINATION "${YIA_DEV_PREFIX}/bin" COMPONENT dev)
+
+install(TARGETS yiamusic
+    RUNTIME DESTINATION "${YIA_DEV_PREFIX}/bin" COMPONENT dev)
+install(TARGETS builtin_ui hello_plugin
+    RUNTIME DESTINATION "${YIA_DEV_PREFIX}/bin/plugins" COMPONENT dev
+    LIBRARY DESTINATION "${YIA_DEV_PREFIX}/bin/plugins" COMPONENT dev)
+install(FILES yiamusic.ini README.md LICENSE
+    DESTINATION "${YIA_DEV_PREFIX}/bin" COMPONENT dev)
 install(FILES sdk/yia_plugin.h
-    DESTINATION "${YIA_DEV_PREFIX}/include/sdk"
-    COMPONENT dev)
-install(FILES docs/PLUGIN_DEVELOPMENT.md examples/hello_plugin.c
-    DESTINATION "${YIA_DEV_PREFIX}/docs"
-    COMPONENT dev)
+    DESTINATION "${YIA_DEV_PREFIX}/include/sdk" COMPONENT dev)
+install(FILES docs/PLUGIN_DEVELOPMENT.md
+    DESTINATION "${YIA_DEV_PREFIX}/docs" COMPONENT dev)
+install(FILES examples/hello_plugin.c examples/plugin-dev/CMakeLists.txt
+    DESTINATION "${YIA_DEV_PREFIX}/sample" COMPONENT dev)
+
 install(EXPORT yiacoreTargets
     FILE yiacoreTargets.cmake
     NAMESPACE yia::
@@ -433,23 +443,30 @@ install(FILES
     DESTINATION "${YIA_DEV_PREFIX}/lib/cmake/yiacore"
     COMPONENT dev)
 
-# ============================================================
-# CPack：Linux deb（runtime 组件）
-# ============================================================
-if(UNIX)
-    set(CPACK_PACKAGE_NAME "yiamusic")
-    set(CPACK_PACKAGE_VENDOR "yiamusic")
-    set(CPACK_PACKAGE_VERSION "${PROJECT_VERSION}")
-    set(CPACK_PACKAGE_CONTACT "yiamusic")
-    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "SDL3 GPU / FFmpeg music player")
-    set(CPACK_GENERATOR "DEB")
-    set(CPACK_DEB_COMPONENT_INSTALL ON)
-    set(CPACK_COMPONENTS_ALL runtime)
-    set(CPACK_PACKAGING_INSTALL_PREFIX "/usr")
-    set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)
-    set(CPACK_DEBIAN_PACKAGE_SECTION "sound")
-    set(CPACK_DEBIAN_PACKAGE_MAINTAINER "yiamusic")
-    set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
-    set(CPACK_DEBIAN_RUNTIME_PACKAGE_NAME "yiamusic")
-    include(CPack)
+# dev/bin 要能直接运行：补齐运行时依赖
+if(WIN32)
+    install(FILES
+        "$<TARGET_FILE_DIR:yiamusic>/SDL3.dll"
+        "$<TARGET_FILE_DIR:yiamusic>/SDL3_ttf.dll"
+        "$<TARGET_FILE_DIR:yiamusic>/freetype.dll"
+        "$<TARGET_FILE_DIR:yiamusic>/harfbuzz.dll"
+        "$<TARGET_FILE_DIR:yiamusic>/avformat-63.dll"
+        "$<TARGET_FILE_DIR:yiamusic>/avcodec-63.dll"
+        "$<TARGET_FILE_DIR:yiamusic>/avutil-61.dll"
+        "$<TARGET_FILE_DIR:yiamusic>/swresample-7.dll"
+        "$<TARGET_FILE_DIR:yiamusic>/swscale-10.dll"
+        "$<TARGET_FILE_DIR:yiamusic>/plutosvg.dll"
+        "$<TARGET_FILE_DIR:yiamusic>/plutovg.dll"
+        DESTINATION "${YIA_DEV_PREFIX}/bin" COMPONENT dev)
+    install(FILES "${YIA_D3DCOMPILER_DLL}"
+        DESTINATION "${YIA_DEV_PREFIX}/bin" COMPONENT dev)
+    install(FILES
+        "${YIA_BIN}/z.dll" "${YIA_BIN}/bz2.dll" "${YIA_BIN}/libpng16.dll"
+        "${YIA_BIN}/brotlidec.dll" "${YIA_BIN}/brotlicommon.dll"
+        DESTINATION "${YIA_DEV_PREFIX}/bin" CONFIGURATIONS Release COMPONENT dev)
+else()
+    install(FILES "$<TARGET_FILE:yiacore>"
+        DESTINATION "${YIA_DEV_PREFIX}/bin" COMPONENT dev)
+    install(FILES LICENSE licenses/LINUX-THIRD-PARTY.txt
+        DESTINATION "${YIA_DEV_PREFIX}/bin" COMPONENT dev)
 endif()
