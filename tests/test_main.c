@@ -318,7 +318,8 @@ static void test_lyrics_parse(void)
                "[ti:Test]\n"
                "[00:01.00]line one\n"
                "[00:03.50]line two\n"
-               "[00:05.25][00:07.00]repeat\n");
+               "[00:05.25][00:07.00]repeat\n"
+               "[00:09.00]<00:09.00>你<00:09.40>好\n");
 
     struct lyrics_s* lyrics = lyrics_load("yia_test_song.flac");
     CHECK(lyrics != NULL);
@@ -330,6 +331,12 @@ static void test_lyrics_parse(void)
         CHECK_STR(lyrics_line_text(lyrics, 1), "line two");
         CHECK_STR(lyrics_line_text(lyrics, 2), "repeat");
         CHECK_NEAR(lyrics_line_time(lyrics, 3), 7.0, 0.001);
+        CHECK_STR(lyrics_line_text(lyrics, 4), "你好");
+        CHECK(lyrics_word_count(lyrics, 4) == 2);
+        CHECK_NEAR(lyrics_word_time(lyrics, 4, 0), 9.0, 0.001);
+        CHECK_NEAR(lyrics_word_time(lyrics, 4, 1), 9.4, 0.001);
+        CHECK_STR(lyrics_word_text(lyrics, 4, 0), "你");
+        CHECK_STR(lyrics_word_text(lyrics, 4, 1), "好");
         CHECK(lyrics_find_line(lyrics, 4.0) == 1);
         CHECK(lyrics_find_line(lyrics, 0.5) == -1);
         lyrics_destroy(lyrics);
