@@ -2462,6 +2462,64 @@ static void draw_lyrics_scrim(void)
     api->draw_gradient_quad(host, 0.0f, bottom - line_h, width, line_h, c, zero);
 }
 
+/* 增强 LRC：按词时间绘制当前行，已唱词高亮 + 阴影 + 进度线 */
+static void draw_karaoke_words(int line_index, float draw_x, float y,
+                               float size, float alpha)
+{
+    if (api->get_lyrics_word_count == NULL)
+    {
+        return;
+    }
+    int word_count = api->get_lyrics_word_count(host, line_index);
+    if (word_count <= 0)
+    {
+        return;
+    }
+
+    double position = api->get_position(host) + api->get_lyrics_offset(host);
+    float cursor_x = draw_x;
+    float played_end = draw_x;
+    float accent[4];
+    float upcoming[4];
+    float shadow[4];
+    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, alpha * 0.95f, accent);
+    ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, alpha * 0.42f, upcoming);
+    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, alpha * 0.20f, shadow);
+    /* 已唱部分轻微呼吸，避免整行死红 */
+    float pulse = 0.92f + 0.08f * sinf((float)g_ui_frame_time * 4.0f);
+    accent[3] = alpha * pulse;
+
+    for (int w = 0; w < word_count; w++)
+    {
+        const char* word = api->get_lyrics_word_text(host, line_index, w);
+        if (word == NULL || word[0] == '\0')
+        {
+            continue;
+        }
+        double word_time = api->get_lyrics_word_time(host, line_index, w);
+        int played = position + 0.01 >= word_time;
+
+        if (played)
+        {
+            api->draw_text(host, cursor_x + 1.0f, y + 1.0f, word, size, shadow);
+            api->draw_text(host, cursor_x, y, word, size, accent);
+            played_end = cursor_x + api->measure_text(host, word, size);
+        }
+        else
+        {
+            api->draw_text(host, cursor_x, y, word, size, upcoming);
+        }
+        cursor_x += api->measure_text(host, word, size);
+    }
+
+    if (played_end > draw_x)
+    {
+        api->draw_line(host, draw_x, y + size + 2.0f, played_end,
+                       y + size + 2.0f, 2.0f, accent);
+        api->draw_circle(host, played_end, y + size + 2.0f, 2.2f, accent);
+    }
+}
+
 static void draw_lyrics(const yia_track_info_t* track)
 {
     (void)track;
@@ -2548,7 +2606,18 @@ static void draw_lyrics(const yia_track_info_t* track)
                                   center_x - text_w * scale * 1.06f * 0.5f,
                                   y - size * 0.03f, scale * 1.06f, glow);
         }
-        api->line_layout_draw(host, slot->layout, draw_x, y, scale, color);
+        if (i == center_line && api->get_lyrics_word_count != NULL &&
+            api->get_lyrics_word_count(host, i) > 0)
+        {
+            float dim[4];
+            ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, alpha * 0.42f, dim);
+            api->line_layout_draw(host, slot->layout, draw_x, y, scale, dim);
+            draw_karaoke_words(i, draw_x, y, size, alpha);
+        }
+        else
+        {
+            api->line_layout_draw(host, slot->layout, draw_x, y, scale, color);
+        }
     }
 }
 

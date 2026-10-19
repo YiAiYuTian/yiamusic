@@ -324,7 +324,7 @@ static void test_lyrics_parse(void)
     CHECK(lyrics != NULL);
     if (lyrics != NULL)
     {
-        CHECK(lyrics_line_count(lyrics) == 4);
+        CHECK(lyrics_line_count(lyrics) == 5);
         CHECK_NEAR(lyrics_line_time(lyrics, 0), 1.0, 0.001);
         CHECK_STR(lyrics_line_text(lyrics, 0), "line one");
         CHECK_STR(lyrics_line_text(lyrics, 1), "line two");

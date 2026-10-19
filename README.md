@@ -12,6 +12,7 @@ handful of keyboard-first panels.
 
 - Plays **MP3 / FLAC / WAV / OGG / M4A / AAC / OPUS / WMA / CUE / network streams** via FFmpeg.
 - Hardware-rendered spectrum visualiser with selectable visual styles and a starfield background.
+- Enhanced LRC word-by-word karaoke highlight with per-word timing.
 - Six themes: `warm` (the only dark theme), plus paper-like light themes `ink`, `celadon`, `dusk`,
   `plum`, `paper`.
 - Keyboard-first: `Space`, arrows, `Tab`, `F1` help, `F3` settings, `F4` favourites, `F8` lyrics,
@@ -91,7 +92,7 @@ More Linux details (MPRIS, transparent lyrics, Wayland/X11 notes): [docs/LINUX.m
 ## Plugin development
 
 The UI is a plugin (`builtin_ui`), and third-party plugins use only the host API table in
-`yia_plugin.h` — no link to host internals. The optional header-only [`sdk/yia_ui.h`](sdk/yia_ui.h) adds a z-ordered node tree, fade/slide animations, typed `yia_ui_create_*` factories and hit testing (SDK v19).
+`yia_plugin.h` — no link to host internals. The optional header-only [`sdk/yia_ui.h`](sdk/yia_ui.h) adds a z-ordered node tree, fade/slide animations, typed `yia_ui_create_*` factories and hit testing (SDK v20).
 
 Install a self-contained development tree (SDK header, import library, CMake package config,
 runnable player + plugins, and a sample plugin):

@@ -61,7 +61,7 @@
 extern "C" {
 #endif
 
-#define YIA_PLUGIN_API_VERSION 19
+#define YIA_PLUGIN_API_VERSION 20
 #define YIA_PLUGIN_QUERY_SYMBOL "yia_plugin_query"
 
 #if defined(_WIN32)
@@ -255,6 +255,11 @@ typedef struct yia_host_api_s
     const char* (*get_lyrics_line_text)(void* host, int index);
     /* 二分查找：播放位置对应的当前行索引；未开始返回 -1 */
     int (*find_lyrics_line)(void* host, double position);
+
+    /* 增强 LRC 逐词时间（v20）；普通 LRC 返回 0 个词 */
+    int (*get_lyrics_word_count)(void* host, int line_index);
+    double (*get_lyrics_word_time)(void* host, int line_index, int word_index);
+    const char* (*get_lyrics_word_text)(void* host, int line_index, int word_index);
 
     /* ---- 频谱数据（供定制可视化） ---- */
 
@@ -647,7 +652,7 @@ typedef struct yia_host_api_s
     /* 指定主题的槽位颜色（v16，用于主题色板/预览，不切换当前主题） */
     const float* (*get_theme_color_at)(void* host, int theme_index, int slot);
 
-    /* UI 图层（v19）：0 最底 .. 1 最上；同一层内保持提交顺序 */
+    /* UI 图层（v20）：0 最底 .. 1 最上；同一层内保持提交顺序 */
     void (*set_layer)(void* host, float z);
     void (*set_ui_alpha)(void* host, float alpha);
     void (*set_ui_offset)(void* host, float dx, float dy);

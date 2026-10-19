@@ -87,7 +87,7 @@ YIA_PLUGIN_EXPORT const yia_plugin_desc_t* yia_plugin_query(uint32_t host_api_ve
 | --- | --- |
 | 播放控制 | `play/pause/toggle_pause/next_track/prev_track/seek`、`get_position/get_duration/get_state`、`get/set_volume`、`get/set_speed`、`get/set_loop_mode` |
 | 播放列表 | `get_track_count/get_current_index/get_track_path/load_track/add_paths`、`remove_track`（删除曲目，删当前曲自动停止并复位，自动落盘 m3u8） |
-| 元数据/歌词 | `get_track_info`、`get_lyrics_line_count/time/text/find_lyrics_line` |
+| 元数据/歌词 | `get_track_info`、`get_lyrics_line_count/time/text/find_lyrics_line`、`get_lyrics_word_count/time/text`（增强 LRC） |
 | 频谱数据 | `get_spectrum_bars/bar_count/energy`、`get_waveform` |
 | 配置（只读） | `get_config_int/float/string` —— 按 yiamusic.ini 键名 |
 | 绘制 | `draw_quad/rounded_rect/circle/triangle/colored_triangle/gradient_quad/ring_arc/rect_outline`、`draw_text/draw_text_aligned/draw_text_ellipsized/draw_text_dynamic/draw_text_ellipsized_dynamic/measure_text`、`get_window_size` |
@@ -116,6 +116,15 @@ YIA_PLUGIN_EXPORT const yia_plugin_desc_t* yia_plugin_query(uint32_t host_api_ve
 | CUE 分轨（宿主能力） | 拖入 .cue 自动展开多轨（FILE/INDEX 解析、performer - title 命名、轨起始 seek、区间时长；播放列表移动/洗牌/排序时偏移同步） |
 | 主题/文案（v11） | `get_theme_color(slot)`（warm/ink/celadon/dusk/plum/paper 14 色槽：0..6 旧槽 + 7..13 BG_TOP/BG_BOTTOM/SCRIM/SHADOW/ACCENT_2/ACCENT_SOFT/FOCUS）+ `get_ui_text(key)`（zh/en 133 键；未知 key 原样返回） |
 | 主题控制 / 度量 / 窗口（v12） | `get_theme_count/get_theme_name/get_theme/set_theme`（set 同步背景与内置 UI）；`get_ui_metrics`（safe_top/safe_bottom/进度条/行高/字号，1280×800 基准）；`set_window_size/toggle_fullscreen/minimize_window`；`get_track_info_at`（按索引元数据，路径键惰性缓存）；`get_favorite_count/get_favorite_path`；绘制增强 `draw_rounded_rect_outline/draw_line/draw_text_shadow`；组件 `ui_tabs/ui_slider_vertical/ui_tooltip`；插件数据 `get_plugin_data_dir`（`plugins/data/<name>/` 自动创建）+ 配置 `config_delete/config_has`；文本输入 `begin_text_input/end_text_input/is_text_input_active`；`request_quit`（v13，走正常退出流程）；星空参数 `set_starfield/get_starfield`（v14，实时生效） |
+
+
+增强 LRC 逐词格式（LDDC / ESLyric 常用）：
+
+```lrc
+[00:12.00]<00:12.00>只<00:12.28>有<00:12.52>梦<00:12.80>里<00:13.10>看<00:13.35>得<00:13.60>见
+```
+
+宿主会剥离 `<...>` 保留纯文本，并提供 `get_lyrics_word_count/time/text`；普通 LRC 的词数为 0。
 
 ## 4.5 插件纹理上传（SDK v8）
 
@@ -212,7 +221,7 @@ api->open_url(host, "https://example.com/live.mp3");
 - 内置 UI 全部语义色与主要标签已走主题/文案表——插件用同一套 API 即可与内置界面风格一致。
 
 
-## 4.11 UI 节点与动画（SDK v19）
+## 4.11 UI 节点与动画（SDK v20）
 
 `sdk/yia_ui.h` 是 header-only 节点库，不增加链接依赖；所有内存走宿主分配器。
 

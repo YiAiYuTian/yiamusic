@@ -17,6 +17,9 @@ void lyrics_destroy(struct lyrics_s* lyrics);
 int lyrics_line_count(const struct lyrics_s* lyrics);
 double lyrics_line_time(const struct lyrics_s* lyrics, int index);
 const char* lyrics_line_text(const struct lyrics_s* lyrics, int index);
+int lyrics_word_count(const struct lyrics_s* lyrics, int index);
+double lyrics_word_time(const struct lyrics_s* lyrics, int index, int word);
+const char* lyrics_word_text(const struct lyrics_s* lyrics, int index, int word);
 
 /* 二分查找：播放位置对应的当前行索引；尚未唱到第一行时返回 -1 */
 int lyrics_find_line(const struct lyrics_s* lyrics, double position);

@@ -537,6 +537,24 @@ static const char* host_get_lyrics_line_text(void* host, int index)
     return lyrics_line_text(((struct app_context_s*)host)->lyrics, index);
 }
 
+static int host_get_lyrics_word_count(void* host, int line_index)
+{
+    struct app_context_s* app = (struct app_context_s*)host;
+    return lyrics_word_count(app != NULL ? app->lyrics : NULL, line_index);
+}
+
+static double host_get_lyrics_word_time(void* host, int line_index, int word_index)
+{
+    struct app_context_s* app = (struct app_context_s*)host;
+    return lyrics_word_time(app != NULL ? app->lyrics : NULL, line_index, word_index);
+}
+
+static const char* host_get_lyrics_word_text(void* host, int line_index, int word_index)
+{
+    struct app_context_s* app = (struct app_context_s*)host;
+    return lyrics_word_text(app != NULL ? app->lyrics : NULL, line_index, word_index);
+}
+
 static int host_find_lyrics_line(void* host, double position)
 {
     return lyrics_find_line(((struct app_context_s*)host)->lyrics, position);
@@ -2443,6 +2461,9 @@ static yia_host_api_t build_host_api(void)
     api.get_lyrics_line_time = host_get_lyrics_line_time;
     api.get_lyrics_line_text = host_get_lyrics_line_text;
     api.find_lyrics_line = host_find_lyrics_line;
+    api.get_lyrics_word_count = host_get_lyrics_word_count;
+    api.get_lyrics_word_time = host_get_lyrics_word_time;
+    api.get_lyrics_word_text = host_get_lyrics_word_text;
 
     api.get_spectrum_bars = host_get_spectrum_bars;
     api.get_spectrum_bar_count = host_get_spectrum_bar_count;
