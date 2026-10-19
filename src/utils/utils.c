@@ -345,7 +345,7 @@ int utils_path_is_cue(const char* path)
     return (SDL_strcasecmp(path + length - 4, ".cue") == 0);
 }
 
-int utils_cue_parse(const char* cue_path, struct cue_track** out, int* out_count)
+int utils_cue_parse(const char* cue_path, struct cue_track_s** out, int* out_count)
 {
     if (out != NULL)
     {
@@ -382,7 +382,7 @@ int utils_cue_parse(const char* cue_path, struct cue_track** out, int* out_count
     SDL_CloseIO(io);
     buffer[read_bytes] = '\0';
 
-    struct cue_track* tracks = NULL;
+    struct cue_track_s* tracks = NULL;
     int track_count = 0;
     int track_capacity = 0;
     char current_file[YIA_UTILS_MAX_PATH] = "";
@@ -426,8 +426,8 @@ int utils_cue_parse(const char* cue_path, struct cue_track** out, int* out_count
                 if (track_count >= track_capacity)
                 {
                     int new_capacity = track_capacity == 0 ? 8 : track_capacity * 2;
-                    struct cue_track* grown = (struct cue_track*)yia_realloc(
-                        tracks, (size_t)new_capacity * sizeof(struct cue_track));
+                    struct cue_track_s* grown = (struct cue_track_s*)yia_realloc(
+                        tracks, (size_t)new_capacity * sizeof(struct cue_track_s));
                     if (grown == NULL)
                     {
                         break;
@@ -500,14 +500,14 @@ static Uint32 path_hash(const char* text)
 }
 
 /* 开放寻址集合：slot 为 NULL 表示空；元素指向调用方持有的字符串副本 */
-struct path_set
+struct path_set_s
 {
     char** slots;
     int mask;   /* capacity - 1 */
 };
 
 /* 已存在返回 1；否则写入 slot 并返回 0（容量按 load ≤ 0.5 预留，不会写满） */
-static int path_set_add(struct path_set* set, const char* path)
+static int path_set_add(struct path_set_s* set, const char* path)
 {
     Uint32 index = path_hash(path) & (Uint32)set->mask;
     for (int probe = 0; probe <= set->mask; probe++)
@@ -611,7 +611,7 @@ int utils_scan_path(const char* path, char*** out_paths, int* out_count)
 
     if (slots != NULL && grown_ok)
     {
-        struct path_set set;
+        struct path_set_s set;
         set.slots = slots;
         set.mask = capacity - 1;
 

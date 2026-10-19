@@ -44,7 +44,7 @@ static int yia_glslang_available(void)
 
 #define YIA_PI 3.14159265358979323846
 
-struct render_context
+struct render_context_s
 {
     SDL_Window* window;
     SDL_GPUDevice* device;
@@ -83,7 +83,7 @@ struct render_context
     /* 插件纹理批次（任意纹理，独立缓冲；每帧最多 64 个四边形） */
     SDL_GPUBuffer* plugin_buffer;
     SDL_GPUTransferBuffer* plugin_transfer;
-    struct plugin_tex_item
+    struct plugin_tex_item_s
     {
         SDL_GPUTexture* tex;
         float x, y, w, h, alpha;
@@ -94,7 +94,7 @@ struct render_context
     SDL_GPUGraphicsPipeline* plugin_pipelines[8];
     SDL_GPUBuffer* shader_buffer;
     SDL_GPUTransferBuffer* shader_transfer;
-    struct plugin_shader_quad
+    struct plugin_shader_quad_s
     {
         int pipeline_id;
         float x, y, w, h;
@@ -140,7 +140,7 @@ struct render_context
    cbuffer YIA_UB : register(b0, space3) {
        float4 u_rect;        float4 u_resolution;   float4 u_time_energy;
    }; */
-struct plugin_shader_uniforms
+struct plugin_shader_uniforms_s
 {
     float u_rect[4];
     float u_resolution[4];
@@ -408,7 +408,7 @@ static SDL_GPUGraphicsPipeline* create_pipeline(SDL_GPUDevice* device,
 
 
 /* 背景管线片元 Uniform（HLSL 中 2 x float4 打包） */
-struct background_uniforms
+struct background_uniforms_s
 {
     float color_top[3];
     float glow;
@@ -419,7 +419,7 @@ struct background_uniforms
 };
 
 /* 顶点变换 Uniform（resolution + padding = 16 字节） */
-struct transform_uniforms
+struct transform_uniforms_s
 {
     float resolution[2];
     float padding[2];
@@ -427,9 +427,9 @@ struct transform_uniforms
 
 /* ---------- 生命周期 ---------- */
 
-struct render_context* render_gpu_create(SDL_Window* window)
+struct render_context_s* render_gpu_create(SDL_Window* window)
 {
-    struct render_context* context = (struct render_context*)yia_calloc(1, sizeof(struct render_context));
+    struct render_context_s* context = (struct render_context_s*)yia_calloc(1, sizeof(struct render_context_s));
     if (context == NULL)
     {
         return NULL;
@@ -693,7 +693,7 @@ struct render_context* render_gpu_create(SDL_Window* window)
     return context;
 }
 
-void render_gpu_destroy(struct render_context* context)
+void render_gpu_destroy(struct render_context_s* context)
 {
     if (context == NULL)
     {
@@ -785,7 +785,7 @@ void render_gpu_destroy(struct render_context* context)
     yia_free(context);
 }
 
-void render_gpu_set_text_atlas(struct render_context* context, SDL_GPUTexture* atlas)
+void render_gpu_set_text_atlas(struct render_context_s* context, SDL_GPUTexture* atlas)
 {
     if (context != NULL)
     {
@@ -793,7 +793,7 @@ void render_gpu_set_text_atlas(struct render_context* context, SDL_GPUTexture* a
     }
 }
 
-void render_gpu_set_layer(struct render_context* context, float z)
+void render_gpu_set_layer(struct render_context_s* context, float z)
 {
     if (context != NULL)
     {
@@ -801,7 +801,7 @@ void render_gpu_set_layer(struct render_context* context, float z)
     }
 }
 
-void render_gpu_set_ui_alpha(struct render_context* context, float alpha)
+void render_gpu_set_ui_alpha(struct render_context_s* context, float alpha)
 {
     if (context != NULL)
     {
@@ -809,7 +809,7 @@ void render_gpu_set_ui_alpha(struct render_context* context, float alpha)
     }
 }
 
-void render_gpu_set_ui_offset(struct render_context* context, float dx, float dy)
+void render_gpu_set_ui_offset(struct render_context_s* context, float dx, float dy)
 {
     if (context != NULL)
     {
@@ -818,7 +818,7 @@ void render_gpu_set_ui_offset(struct render_context* context, float dx, float dy
     }
 }
 
-void render_gpu_set_ui_scale(struct render_context* context, float scale)
+void render_gpu_set_ui_scale(struct render_context_s* context, float scale)
 {
     if (context != NULL)
     {
@@ -826,7 +826,7 @@ void render_gpu_set_ui_scale(struct render_context* context, float scale)
     }
 }
 
-SDL_GPUDevice* render_gpu_get_device(struct render_context* context)
+SDL_GPUDevice* render_gpu_get_device(struct render_context_s* context)
 {
     return context != NULL ? context->device : NULL;
 }
@@ -834,7 +834,7 @@ SDL_GPUDevice* render_gpu_get_device(struct render_context* context)
 /* ---------- 帧流程 ---------- */
 
 /* 深度缓冲：UI 顶点 z 写入深度，高 z 覆盖低 z；按窗口尺寸惰性重建 */
-static int ensure_depth_target(struct render_context* context)
+static int ensure_depth_target(struct render_context_s* context)
 {
     if (context->depth_texture != NULL &&
         context->depth_width == context->width &&
@@ -875,7 +875,7 @@ static int ensure_depth_target(struct render_context* context)
 }
 
 
-int render_gpu_begin_frame(struct render_context* context, double time_seconds, float glow)
+int render_gpu_begin_frame(struct render_context_s* context, double time_seconds, float glow)
 {
     if (context == NULL)
     {
@@ -934,7 +934,7 @@ int render_gpu_begin_frame(struct render_context* context, double time_seconds, 
     return 0;
 }
 
-void render_gpu_end_frame(struct render_context* context)
+void render_gpu_end_frame(struct render_context_s* context)
 {
     if (context == NULL || !context->frame_active)
     {
@@ -1038,7 +1038,7 @@ void render_gpu_end_frame(struct render_context* context)
                 float* out = (float*)mapped;
                 for (int i = 0; i < context->plugin_item_count; i++)
                 {
-                    const struct plugin_tex_item* it = &context->plugin_items[i];
+                    const struct plugin_tex_item_s* it = &context->plugin_items[i];
                     float x = it->x, y = it->y;
                     float x2 = x + it->w, y2 = y + it->h;
                     float* v = out + (size_t)i * 6 * 4;
@@ -1068,7 +1068,7 @@ void render_gpu_end_frame(struct render_context* context)
                 float* out = (float*)mapped;
                 for (int i = 0; i < context->shader_quad_count; i++)
                 {
-                    const struct plugin_shader_quad* q = &context->shader_quads[i];
+                    const struct plugin_shader_quad_s* q = &context->shader_quads[i];
                     float x = q->x, y = q->y;
                     float x2 = x + q->w, y2 = y + q->h;
                     float* v = out + (size_t)i * 6 * 4;
@@ -1117,7 +1117,7 @@ void render_gpu_end_frame(struct render_context* context)
     SDL_GPURenderPass* render_pass = SDL_BeginGPURenderPass(context->cmd, &target_info, 1, &depth_info);
 
     /* 1) 背景 */
-    struct background_uniforms background_data;
+    struct background_uniforms_s background_data;
     background_data.color_top[0] = context->background_top[0];
     background_data.color_top[1] = context->background_top[1];
     background_data.color_top[2] = context->background_top[2];
@@ -1142,7 +1142,7 @@ void render_gpu_end_frame(struct render_context* context)
         SDL_DrawGPUPrimitives(render_pass, 3, 1, 0, 0);
     }
 
-    struct transform_uniforms transform_data;
+    struct transform_uniforms_s transform_data;
     transform_data.resolution[0] = (float)context->width;
     transform_data.resolution[1] = (float)context->height;
     transform_data.padding[0] = 0.0f;
@@ -1241,7 +1241,7 @@ void render_gpu_end_frame(struct render_context* context)
     /* 插件 Shader 批次：同一管线连续段合并为一次 draw */
     if (context->shader_quad_count > 0)
     {
-        struct plugin_shader_uniforms uniforms;
+        struct plugin_shader_uniforms_s uniforms;
         uniforms.u_resolution[0] = (float)context->width;
         uniforms.u_resolution[1] = (float)context->height;
         uniforms.u_resolution[2] = 0.0f;
@@ -1268,7 +1268,7 @@ void render_gpu_end_frame(struct render_context* context)
                 int last = end_seg ? i - 1 : i;
                 if (last >= seg_start)
                 {
-                    const struct plugin_shader_quad* q0 = &context->shader_quads[seg_start];
+                    const struct plugin_shader_quad_s* q0 = &context->shader_quads[seg_start];
                     SDL_BindGPUGraphicsPipeline(render_pass, context->plugin_pipelines[seg_pipe]);
                     uniforms.u_rect[0] = q0->x;
                     uniforms.u_rect[1] = q0->y;
@@ -1291,7 +1291,7 @@ void render_gpu_end_frame(struct render_context* context)
     context->cmd = NULL;
 }
 
-void render_gpu_set_background_color(struct render_context* context, const float rgb[3])
+void render_gpu_set_background_color(struct render_context_s* context, const float rgb[3])
 {
     if (context == NULL || rgb == NULL)
     {
@@ -1302,7 +1302,7 @@ void render_gpu_set_background_color(struct render_context* context, const float
     context->background_rgb[2] = rgb[2];
 }
 
-void render_gpu_set_background_colors(struct render_context* context,
+void render_gpu_set_background_colors(struct render_context_s* context,
                                       const float top[3], const float bottom[3])
 {
     if (context == NULL || top == NULL || bottom == NULL)
@@ -1316,7 +1316,7 @@ void render_gpu_set_background_colors(struct render_context* context,
     }
 }
 
-void render_gpu_set_starfield(struct render_context* context,
+void render_gpu_set_starfield(struct render_context_s* context,
                               float density, float twinkle,
                               float speed, float brightness,
                               float meteor, float nebula){
@@ -1332,7 +1332,7 @@ void render_gpu_set_starfield(struct render_context* context,
     context->star_nebula = SDL_clamp(nebula, 0.0f, 1.0f);
 }
 
-void render_gpu_set_background_scale(struct render_context* context, float scale)
+void render_gpu_set_background_scale(struct render_context_s* context, float scale)
 {
     if (context == NULL)
     {
@@ -1343,7 +1343,7 @@ void render_gpu_set_background_scale(struct render_context* context, float scale
 
 /* ---------- 顶点入队 ---------- */
 
-static int color_batch_has_room(struct render_context* context, int vertices)
+static int color_batch_has_room(struct render_context_s* context, int vertices)
 {
     if (!context->frame_active || context->frame_skipped || context->color_map == NULL)
     {
@@ -1357,7 +1357,7 @@ static int color_batch_has_room(struct render_context* context, int vertices)
     return 0;
 }
 
-static int text_batch_has_room(struct render_context* context, int vertices)
+static int text_batch_has_room(struct render_context_s* context, int vertices)
 {
     if (!context->frame_active || context->frame_skipped || context->text_map == NULL)
     {
@@ -1371,7 +1371,7 @@ static int text_batch_has_room(struct render_context* context, int vertices)
     return 0;
 }
 
-static void push_color_vertex(struct render_context* context, float x, float y, SDL_FColor color)
+static void push_color_vertex(struct render_context_s* context, float x, float y, SDL_FColor color)
 {
     float* out = context->color_map + (size_t)context->color_vertex_count * COLOR_VERTEX_FLOATS;
     float cx = (float)context->width * 0.5f;
@@ -1386,7 +1386,7 @@ static void push_color_vertex(struct render_context* context, float x, float y, 
     context->color_vertex_count++;
 }
 
-static void push_text_vertex(struct render_context* context, float x, float y, SDL_FColor color,
+static void push_text_vertex(struct render_context_s* context, float x, float y, SDL_FColor color,
                              float u, float v, float layer)
 {
     float* out = context->text_map + (size_t)context->text_vertex_count * TEXT_VERTEX_FLOATS;
@@ -1405,7 +1405,7 @@ static void push_text_vertex(struct render_context* context, float x, float y, S
     context->text_vertex_count++;
 }
 
-void render_gpu_draw_filled_triangle(struct render_context* context,
+void render_gpu_draw_filled_triangle(struct render_context_s* context,
                                      float x1, float y1, float x2, float y2, float x3, float y3,
                                      SDL_FColor color)
 {
@@ -1418,7 +1418,7 @@ void render_gpu_draw_filled_triangle(struct render_context* context,
     push_color_vertex(context, x3, y3, color);
 }
 
-void render_gpu_draw_colored_triangle(struct render_context* context,
+void render_gpu_draw_colored_triangle(struct render_context_s* context,
                                       float x1, float y1, SDL_FColor color1,
                                       float x2, float y2, SDL_FColor color2,
                                       float x3, float y3, SDL_FColor color3)
@@ -1432,7 +1432,7 @@ void render_gpu_draw_colored_triangle(struct render_context* context,
     push_color_vertex(context, x3, y3, color3);
 }
 
-void render_gpu_draw_quad(struct render_context* context, float x, float y, float width, float height,
+void render_gpu_draw_quad(struct render_context_s* context, float x, float y, float width, float height,
                           SDL_FColor color)
 {
     if (!color_batch_has_room(context, 6) || width <= 0.0f || height <= 0.0f)
@@ -1450,7 +1450,7 @@ void render_gpu_draw_quad(struct render_context* context, float x, float y, floa
     push_color_vertex(context, x, y2, color);
 }
 
-void render_gpu_draw_gradient_quad(struct render_context* context, float x, float y, float width, float height,
+void render_gpu_draw_gradient_quad(struct render_context_s* context, float x, float y, float width, float height,
                                    SDL_FColor color_top, SDL_FColor color_bottom)
 {
     if (!color_batch_has_room(context, 6) || width <= 0.0f || height <= 0.0f)
@@ -1468,7 +1468,7 @@ void render_gpu_draw_gradient_quad(struct render_context* context, float x, floa
     push_color_vertex(context, x, y2, color_bottom);
 }
 
-void render_gpu_draw_rect_outline(struct render_context* context, float x, float y, float width, float height,
+void render_gpu_draw_rect_outline(struct render_context_s* context, float x, float y, float width, float height,
                                   float thickness, SDL_FColor color)
 {
     if (width <= 0.0f || height <= 0.0f)
@@ -1484,7 +1484,7 @@ void render_gpu_draw_rect_outline(struct render_context* context, float x, float
 }
 
 /* 线段描边（四边形，沿法线加厚；端点近似平头） */
-void render_gpu_draw_line(struct render_context* context,
+void render_gpu_draw_line(struct render_context_s* context,
                           float x1, float y1, float x2, float y2,
                           float thickness, SDL_FColor color)
 {
@@ -1511,7 +1511,7 @@ void render_gpu_draw_line(struct render_context* context,
 }
 
 /* 圆角矩形描边：沿圆角矩形轮廓采样后逐段画线（无内外径相减的几何技巧） */
-void render_gpu_draw_rounded_rect_outline(struct render_context* context,
+void render_gpu_draw_rounded_rect_outline(struct render_context_s* context,
                                           float x, float y, float width, float height,
                                           float radius, float thickness, SDL_FColor color)
 {
@@ -1596,7 +1596,7 @@ void render_gpu_draw_rounded_rect_outline(struct render_context* context,
 }
 
 /* 扇形弧段（圆心 + 圆弧），推入三角形 */
-static void push_arc_fan(struct render_context* context, float center_x, float center_y, float radius,
+static void push_arc_fan(struct render_context_s* context, float center_x, float center_y, float radius,
                          float start_angle, float end_angle, int segments, SDL_FColor color)
 {
     if (!color_batch_has_room(context, segments * 3))
@@ -1626,7 +1626,7 @@ static void push_arc_fan(struct render_context* context, float center_x, float c
     }
 }
 
-void render_gpu_draw_circle(struct render_context* context, float center_x, float center_y, float radius,
+void render_gpu_draw_circle(struct render_context_s* context, float center_x, float center_y, float radius,
                             SDL_FColor color)
 {
     if (radius <= 0.0f)
@@ -1637,7 +1637,7 @@ void render_gpu_draw_circle(struct render_context* context, float center_x, floa
     push_arc_fan(context, center_x, center_y, radius, 0.0f, (float)(2.0 * YIA_PI), segments, color);
 }
 
-void render_gpu_draw_rounded_rect(struct render_context* context, float x, float y, float width, float height,
+void render_gpu_draw_rounded_rect(struct render_context_s* context, float x, float y, float width, float height,
                                   float radius, SDL_FColor color)
 {
     if (width <= 0.0f || height <= 0.0f)
@@ -1664,7 +1664,7 @@ void render_gpu_draw_rounded_rect(struct render_context* context, float x, float
     push_arc_fan(context, x + width - r, y + height - r, r, 0.0f, quarter, 5, color);
 }
 
-void render_gpu_draw_ring_arc(struct render_context* context, float center_x, float center_y,
+void render_gpu_draw_ring_arc(struct render_context_s* context, float center_x, float center_y,
                               float radius_inner, float radius_outer,
                               float start_angle_deg, float end_angle_deg,
                               SDL_FColor color)
@@ -1717,7 +1717,7 @@ void render_gpu_draw_ring_arc(struct render_context* context, float center_x, fl
     }
 }
 
-void render_gpu_push_text_quad(struct render_context* context, float x, float y, float width, float height,
+void render_gpu_push_text_quad(struct render_context_s* context, float x, float y, float width, float height,
                                float u0, float v0, float u1, float v1, SDL_FColor color,
                                float layer)
 {
@@ -1736,7 +1736,7 @@ void render_gpu_push_text_quad(struct render_context* context, float x, float y,
     push_text_vertex(context, x, y2, color, u0, v1, layer);
 }
 
-void render_gpu_queue_plugin_texture(struct render_context* context, SDL_GPUTexture* texture,
+void render_gpu_queue_plugin_texture(struct render_context_s* context, SDL_GPUTexture* texture,
                                      float x, float y, float w, float h, float alpha)
 {
     if (context == NULL || texture == NULL || w <= 0.0f || h <= 0.0f)
@@ -1751,7 +1751,7 @@ void render_gpu_queue_plugin_texture(struct render_context* context, SDL_GPUText
     {
         return;   /* 容量满：本帧丢弃（插件应减少每帧绘制量） */
     }
-    struct plugin_tex_item* it = &context->plugin_items[context->plugin_item_count++];
+    struct plugin_tex_item_s* it = &context->plugin_items[context->plugin_item_count++];
     it->tex = texture;
     it->x = x;
     it->y = y;
@@ -1775,7 +1775,7 @@ static const char* PLUGIN_VS =
     " return o;\n"
     "}\n";
 
-int render_gpu_create_plugin_shader(struct render_context* context, const char* fragment_hlsl)
+int render_gpu_create_plugin_shader(struct render_context_s* context, const char* fragment_hlsl)
 {
     if (context == NULL || fragment_hlsl == NULL)
     {
@@ -1830,7 +1830,7 @@ int render_gpu_create_plugin_shader(struct render_context* context, const char* 
     return slot;
 }
 
-void render_gpu_destroy_plugin_shader(struct render_context* context, int pipeline_id)
+void render_gpu_destroy_plugin_shader(struct render_context_s* context, int pipeline_id)
 {
     if (context == NULL || pipeline_id < 0 || pipeline_id >= 8)
     {
@@ -1843,7 +1843,7 @@ void render_gpu_destroy_plugin_shader(struct render_context* context, int pipeli
     }
 }
 
-void render_gpu_draw_plugin_shader(struct render_context* context, int pipeline_id,
+void render_gpu_draw_plugin_shader(struct render_context_s* context, int pipeline_id,
                                    float x, float y, float w, float h)
 {
     if (context == NULL || pipeline_id < 0 || pipeline_id >= 8 ||
@@ -1859,7 +1859,7 @@ void render_gpu_draw_plugin_shader(struct render_context* context, int pipeline_
     {
         return;
     }
-    struct plugin_shader_quad* q = &context->shader_quads[context->shader_quad_count++];
+    struct plugin_shader_quad_s* q = &context->shader_quads[context->shader_quad_count++];
     q->pipeline_id = pipeline_id;
     q->x = x;
     q->y = y;
@@ -1867,12 +1867,12 @@ void render_gpu_draw_plugin_shader(struct render_context* context, int pipeline_
     q->h = h;
 }
 
-int render_gpu_get_width(const struct render_context* context)
+int render_gpu_get_width(const struct render_context_s* context)
 {
     return context != NULL ? (int)context->width : 0;
 }
 
-SDL_GPUTexture* render_gpu_create_color_texture(struct render_context* context,
+SDL_GPUTexture* render_gpu_create_color_texture(struct render_context_s* context,
                                                 int width, int height,
                                                 const unsigned char* rgba)
 {
@@ -1947,7 +1947,7 @@ SDL_GPUTexture* render_gpu_create_color_texture(struct render_context* context,
     return texture;
 }
 
-void render_gpu_destroy_texture(struct render_context* context, SDL_GPUTexture* texture)
+void render_gpu_destroy_texture(struct render_context_s* context, SDL_GPUTexture* texture)
 {
     if (context != NULL && texture != NULL)
     {
@@ -1956,7 +1956,7 @@ void render_gpu_destroy_texture(struct render_context* context, SDL_GPUTexture* 
     }
 }
 
-void render_gpu_queue_texture_uv(struct render_context* context, SDL_GPUTexture* texture,
+void render_gpu_queue_texture_uv(struct render_context_s* context, SDL_GPUTexture* texture,
                                  float x, float y, float w, float h,
                                  float u0, float v0, float u1, float v1,
                                  float corner_px, float alpha)
@@ -1990,19 +1990,19 @@ void render_gpu_queue_texture_uv(struct render_context* context, SDL_GPUTexture*
     context->frame_texture_recth[quad] = h;
 }
 
-void render_gpu_queue_texture(struct render_context* context, SDL_GPUTexture* texture,
+void render_gpu_queue_texture(struct render_context_s* context, SDL_GPUTexture* texture,
                               float x, float y, float w, float h, float alpha)
 {
     render_gpu_queue_texture_uv(context, texture, x, y, w, h,
                                 0.0f, 0.0f, 1.0f, 1.0f, 0.0f, alpha);
 }
 
-int render_gpu_get_height(const struct render_context* context)
+int render_gpu_get_height(const struct render_context_s* context)
 {
     return context != NULL ? (int)context->height : 0;
 }
 
-void render_gpu_set_background_enabled(struct render_context* context, int enabled)
+void render_gpu_set_background_enabled(struct render_context_s* context, int enabled)
 {
     if (context != NULL)
     {

@@ -29,7 +29,6 @@ include(cmake/Shaders.cmake)
 
 add_subdirectory(src)
 
-# 插件输出目录（examples 与 src 内的插件目标共用）
 set(YIA_PLUGIN_OUTPUT_DIR "$<TARGET_FILE_DIR:yiamusic>/plugins")
 add_subdirectory(examples)
 

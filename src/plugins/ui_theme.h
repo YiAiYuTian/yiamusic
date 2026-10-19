@@ -16,9 +16,9 @@
 void ui_theme_begin_transition(void);
 void ui_theme_advance(float dt);
 
-void ui_theme_color(const yia_host_api* api, void* host, int slot, float alpha, float out[4]);
+void ui_theme_color(const yia_host_api_t* api, void* host, int slot, float alpha, float out[4]);
 
-void ui_theme_ramp(const yia_host_api* api, void* host, float t, float alpha, float out[4]);
+void ui_theme_ramp(const yia_host_api_t* api, void* host, float t, float alpha, float out[4]);
 
 void ui_theme_copy_alpha(float out[4], const float src[4], float alpha);
 

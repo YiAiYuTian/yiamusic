@@ -6,14 +6,14 @@
 #include <stdio.h>
 #include <string.h>
 
-static const yia_host_api* g_api;
+static const yia_host_api_t* g_api;
 static void* g_host;
-static yia_ui_context g_ui;
-static yia_ui_node* g_root;
+static yia_ui_context_t g_ui;
+static yia_ui_node_t* g_root;
 static double g_last_time;
 static int g_clicks;
 
-static void on_ui_click(yia_ui_context* ctx, yia_ui_node* node, void* user)
+static void on_ui_click(yia_ui_context_t* ctx, yia_ui_node_t* node, void* user)
 {
     (void)ctx;
     (void)node;
@@ -24,9 +24,9 @@ static void on_ui_click(yia_ui_context* ctx, yia_ui_node* node, void* user)
     g_api->toast(g_host, text);
 }
 
-static void* create(const yia_host_api* api, void* host, uint32_t host_api_size)
+static void* create(const yia_host_api_t* api, void* host, uint32_t host_api_size)
 {
-    if (host_api_size < (uint32_t)sizeof(yia_host_api))
+    if (host_api_size < (uint32_t)sizeof(yia_host_api_t))
     {
         return NULL;
     }
@@ -35,7 +35,7 @@ static void* create(const yia_host_api* api, void* host, uint32_t host_api_size)
     g_ui.api = api;
     g_ui.host = host;
 
-    yia_ui_custom_desc root_desc;
+    yia_ui_custom_desc_t root_desc;
     memset(&root_desc, 0, sizeof(root_desc));
     root_desc.base.size = (uint32_t)sizeof(root_desc);
     root_desc.base.version = YIA_UI_DESC_VERSION;
@@ -54,7 +54,7 @@ static void* create(const yia_host_api* api, void* host, uint32_t host_api_size)
     float btn_hover[4] = { accent[0], accent[1], accent[2], 0.52f };
     float txt[4] = { text[0], text[1], text[2], 1.0f };
 
-    yia_ui_panel_desc pd;
+    yia_ui_panel_desc_t pd;
     memset(&pd, 0, sizeof(pd));
     pd.base.size = (uint32_t)sizeof(pd);
     pd.base.version = YIA_UI_DESC_VERSION;
@@ -65,7 +65,7 @@ static void* create(const yia_host_api* api, void* host, uint32_t host_api_size)
     pd.radius = 12.0f;
     memcpy(pd.color, panel, sizeof(pd.color));
 
-    yia_ui_label_desc ld;
+    yia_ui_label_desc_t ld;
     memset(&ld, 0, sizeof(ld));
     ld.base.size = (uint32_t)sizeof(ld);
     ld.base.version = YIA_UI_DESC_VERSION;
@@ -76,7 +76,7 @@ static void* create(const yia_host_api* api, void* host, uint32_t host_api_size)
     ld.size = 15.0f;
     memcpy(ld.color, txt, sizeof(ld.color));
 
-    yia_ui_button_desc bd;
+    yia_ui_button_desc_t bd;
     memset(&bd, 0, sizeof(bd));
     bd.base.size = (uint32_t)sizeof(bd);
     bd.base.version = YIA_UI_DESC_VERSION;
@@ -92,9 +92,9 @@ static void* create(const yia_host_api* api, void* host, uint32_t host_api_size)
     memcpy(bd.text_color, txt, sizeof(bd.text_color));
     bd.on_click = on_ui_click;
 
-    yia_ui_node* box = yia_ui_create(&g_ui, &pd.base);
-    yia_ui_node* title = yia_ui_create(&g_ui, &ld.base);
-    yia_ui_node* button = yia_ui_create(&g_ui, &bd.base);
+    yia_ui_node_t* box = yia_ui_create(&g_ui, &pd.base);
+    yia_ui_node_t* title = yia_ui_create(&g_ui, &ld.base);
+    yia_ui_node_t* button = yia_ui_create(&g_ui, &bd.base);
     if (box != NULL) yia_ui_add_child(g_root, box);
     if (title != NULL) yia_ui_add_child(g_root, title);
     if (button != NULL) yia_ui_add_child(g_root, button);
@@ -144,9 +144,9 @@ static void on_draw(void* userdata, void* host, float w, float h, double time)
     yia_ui_draw(&g_ui, g_root);
 }
 
-YIA_PLUGIN_EXPORT const yia_plugin_desc* yia_plugin_query(uint32_t host_api_version)
+YIA_PLUGIN_EXPORT const yia_plugin_desc_t* yia_plugin_query(uint32_t host_api_version)
 {
-    static yia_plugin_desc desc;
+    static yia_plugin_desc_t desc;
     if (host_api_version != YIA_PLUGIN_API_VERSION)
     {
         return NULL;

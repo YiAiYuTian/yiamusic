@@ -10,7 +10,7 @@
 #include "yia_plugin.h"
 #include "ui_layout.h"
 
-void ui_settings_draw(void* host, const yia_host_api* api, const ui_layout* layout,
+void ui_settings_draw(void* host, const yia_host_api_t* api, const ui_layout_t* layout,
                       int* tab, const char* loop_label, double now);
 
 #endif /* YIA_UI_SETTINGS_H */

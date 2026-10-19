@@ -104,7 +104,7 @@ static void test_cue_parse(void)
                "    TITLE \"Song B\"\n"
                "    INDEX 01 03:20:37\n");
 
-    struct cue_track* tracks = NULL;
+    struct cue_track_s* tracks = NULL;
     int count = 0;
     int ok = utils_cue_parse(path, &tracks, &count);
     CHECK(ok == 0);
@@ -148,7 +148,7 @@ static void test_config_ini(void)
                "[files]\n"
                "music_dir = D:/music\n");
 
-    struct app_config config;
+    struct app_config_s config;
     config_set_defaults(&config);
     CHECK(config_load_file(&config, path) == 0);
     CHECK(config.theme == 1);
@@ -173,7 +173,7 @@ static void test_config_ini(void)
     CHECK_NEAR(config.desktop_lyrics_size, 48.0, 0.0001);   /* 80 -> 48 */
     CHECK_NEAR(config.desktop_lyrics_opacity, 0.2, 0.0001); /* 0.05 -> 0.2 */
 
-    struct app_config defaults;
+    struct app_config_s defaults;
     config_set_defaults(&defaults);
     CHECK_NEAR(defaults.desktop_lyrics_size, 30.0, 0.0001);
     CHECK_NEAR(defaults.desktop_lyrics_opacity, 0.55, 0.0001);
@@ -198,13 +198,13 @@ static void test_theme_parse(void)
         char ini[64];
         snprintf(ini, sizeof(ini), "[visual]\ntheme = %s\n", names[i]);
         write_file(path, ini);
-        struct app_config config;
+        struct app_config_s config;
         config_set_defaults(&config);
         CHECK(config_load_file(&config, path) == 0);
         CHECK(config.theme == i);
     }
     write_file(path, "[visual]\ntheme = midnight\n");
-    struct app_config alias;
+    struct app_config_s alias;
     config_set_defaults(&alias);
     CHECK(config_load_file(&alias, path) == 0);
     CHECK(alias.theme == 1);   /* 旧名 midnight -> ink */
@@ -215,7 +215,7 @@ static void test_theme_parse(void)
     CHECK(alias.theme == 4);   /* 旧名 sakura -> plum */
 
     write_file(path, "[visual]\ntheme = unknown-theme\n");
-    struct app_config config;
+    struct app_config_s config;
     config_set_defaults(&config);
     CHECK(config_load_file(&config, path) == 0);
     CHECK(config.theme == 0);   /* 未知主题回落到 warm */
@@ -279,7 +279,7 @@ static void test_settings_roundtrip(void)
 {
     const char* path = "yia_test.settings";
 
-    struct app_settings saved;
+    struct app_settings_s saved;
     settings_init(&saved);
     saved.has_theme = 1;
     saved.theme = 1;
@@ -293,7 +293,7 @@ static void test_settings_roundtrip(void)
     saved.window_height = 800;
     CHECK(settings_save(&saved, path) == 0);
 
-    struct app_settings loaded;
+    struct app_settings_s loaded;
     settings_init(&loaded);
     CHECK(settings_load(&loaded, path) == 0);
     CHECK(loaded.has_theme == 1 && loaded.theme == 1);
@@ -302,7 +302,7 @@ static void test_settings_roundtrip(void)
     CHECK(loaded.window_width == 1280 && loaded.window_height == 800);
 
     /* 优先级：ini 显式键 > settings */
-    struct app_config config;
+    struct app_config_s config;
     config_set_defaults(&config);
     config.explicit_mask = 0u;
     settings_apply(&loaded, &config);
@@ -326,7 +326,7 @@ static void test_lyrics_parse(void)
                "[00:03.50]line two\n"
                "[00:05.25][00:07.00]repeat\n");
 
-    struct lyrics* lyrics = lyrics_load("yia_test_song.flac");
+    struct lyrics_s* lyrics = lyrics_load("yia_test_song.flac");
     CHECK(lyrics != NULL);
     if (lyrics != NULL)
     {
@@ -366,12 +366,12 @@ static void ui_test_layer(void* h, float z) { (void)h; g_ui_test_layer = z; }
 static void ui_test_alpha(void* h, float a) { (void)h; (void)a; }
 static void ui_test_offset(void* h, float dx, float dy) { (void)h; (void)dx; (void)dy; }
 static void ui_test_scale(void* h, float s) { (void)h; (void)s; }
-static void ui_test_click_cb(yia_ui_context* ctx, yia_ui_node* node, void* user)
+static void ui_test_click_cb(yia_ui_context_t* ctx, yia_ui_node_t* node, void* user)
 { (void)ctx; (void)node; (void)user; g_ui_test_clicked = 1; }
 
 static void test_ui_nodes(void)
 {
-    yia_host_api api;
+    yia_host_api_t api;
     memset(&api, 0, sizeof(api));
     api.alloc = ui_test_alloc;
     api.free_fn = ui_test_free;
@@ -386,21 +386,21 @@ static void test_ui_nodes(void)
     api.set_ui_offset = ui_test_offset;
     api.set_ui_scale = ui_test_scale;
 
-    yia_ui_context ctx;
+    yia_ui_context_t ctx;
     memset(&ctx, 0, sizeof(ctx));
     ctx.api = &api;
 
-    yia_ui_custom_desc root_desc;
+    yia_ui_custom_desc_t root_desc;
     memset(&root_desc, 0, sizeof(root_desc));
     root_desc.base.size = (uint32_t)sizeof(root_desc);
     root_desc.base.version = YIA_UI_DESC_VERSION;
     root_desc.base.type = YIA_UI_CUSTOM;
-    yia_ui_node* root = yia_ui_create(&ctx, &root_desc.base);
+    yia_ui_node_t* root = yia_ui_create(&ctx, &root_desc.base);
     CHECK(root != NULL);
 
     float color[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
 
-    yia_ui_panel_desc p1;
+    yia_ui_panel_desc_t p1;
     memset(&p1, 0, sizeof(p1));
     p1.base.size = (uint32_t)sizeof(p1);
     p1.base.version = YIA_UI_DESC_VERSION;
@@ -409,10 +409,10 @@ static void test_ui_nodes(void)
     p1.base.w = 100.0f; p1.base.h = 100.0f;
     memcpy(p1.color, color, sizeof(p1.color));
 
-    yia_ui_panel_desc p2 = p1;
+    yia_ui_panel_desc_t p2 = p1;
     p2.base.z = 700;
 
-    yia_ui_button_desc b1;
+    yia_ui_button_desc_t b1;
     memset(&b1, 0, sizeof(b1));
     b1.base.size = (uint32_t)sizeof(b1);
     b1.base.version = YIA_UI_DESC_VERSION;
@@ -426,15 +426,15 @@ static void test_ui_nodes(void)
     memcpy(b1.text_color, color, sizeof(b1.text_color));
     b1.on_click = ui_test_click_cb;
 
-    yia_ui_button_desc b2 = b1;
+    yia_ui_button_desc_t b2 = b1;
     b2.base.z = 810;
     b2.base.y = 50.0f;
     b2.text = "two";
 
-    yia_ui_node* low = yia_ui_create(&ctx, &p1.base);
-    yia_ui_node* high = yia_ui_create(&ctx, &p2.base);
-    yia_ui_node* btn = yia_ui_create(&ctx, &b1.base);
-    yia_ui_node* btn2 = yia_ui_create(&ctx, &b2.base);
+    yia_ui_node_t* low = yia_ui_create(&ctx, &p1.base);
+    yia_ui_node_t* high = yia_ui_create(&ctx, &p2.base);
+    yia_ui_node_t* btn = yia_ui_create(&ctx, &b1.base);
+    yia_ui_node_t* btn2 = yia_ui_create(&ctx, &b2.base);
     CHECK(low != NULL && high != NULL && btn != NULL && btn2 != NULL);
     yia_ui_add_child(root, low);
     yia_ui_add_child(root, high);

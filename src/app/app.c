@@ -1,4 +1,4 @@
-#include "app/app.h"
+﻿#include "app/app.h"
 #include "app/theme.h"
 #include "app/track_meta.h"
 #include "app/media_keys.h"
@@ -20,11 +20,11 @@
 #include <string.h>
 
 /* CUE 分轨元数据（定义在后，app_destroy / collect_initial_tracks 需前向声明） */
-static void cue_meta_ensure(struct app_context* app, int count);
-static void cue_meta_free(struct app_context* app);
-static void playlist_append_direct(struct app_context* app, const char* path,
+static void cue_meta_ensure(struct app_context_s* app, int count);
+static void cue_meta_free(struct app_context_s* app);
+static void playlist_append_direct(struct app_context_s* app, const char* path,
                                    double offset, double duration, const char* title);
-static void expand_cue(struct app_context* app, const char* cue_path);
+static void expand_cue(struct app_context_s* app, const char* cue_path);
 
 /* ---------- 下一首预载（切歌异步化） ----------
  * 当前曲目开始播放后，后台线程预打开"下一首"的解码器；
@@ -32,26 +32,26 @@ static void expand_cue(struct app_context* app, const char* cue_path);
  * avformat_open_input / find_stream_info / 解码器初始化上（慢盘掉帧的根源）。
  * 结构体定义必须在文件顶部：app_destroy 在文件开头就要访问其字段。 */
 
-struct track_load_job
+struct track_load_job_s
 {
     char* path;                      /* 预载曲目的绝对路径（strdup 副本，归 job 所有） */
     int index;                       /* 列表序号 */
     SDL_Thread* thread;              /* 后台线程（完成后 join 回收） */
     SDL_AtomicInt done;              /* 1 = 线程已写入 decoder/result */
-    struct audio_decoder* decoder;   /* 结果：成功非 NULL（线程写；join 后主线程读） */
+    struct audio_decoder_s* decoder;   /* 结果：成功非 NULL（线程写；join 后主线程读） */
     int result;                      /* audio_decoder_open 返回值 */
 };
 
 /* 按循环模式推断"下一首"；-1 = 无需预载（预载与无缝接歌共用；实现在本文件下方） */
-static int next_track_index(const struct app_context* app);
+static int next_track_index(const struct app_context_s* app);
 /* 封面纹理重建（手动切歌 / 无缝接歌共用；实现在本文件下方） */
-static void refresh_album_art(struct app_context* app, const struct audio_decoder* decoder);
+static void refresh_album_art(struct app_context_s* app, const struct audio_decoder_s* decoder);
 
 /* ---------- 创建与销毁 ---------- */
 
-struct app_context* app_create(void)
+struct app_context_s* app_create(void)
 {
-    struct app_context* app = (struct app_context*)yia_calloc(1, sizeof(struct app_context));
+    struct app_context_s* app = (struct app_context_s*)yia_calloc(1, sizeof(struct app_context_s));
     if (app != NULL)
     {
         app->current_index = -1;
@@ -62,7 +62,7 @@ struct app_context* app_create(void)
     return app;
 }
 
-void app_destroy(struct app_context* app)
+void app_destroy(struct app_context_s* app)
 {
     if (app == NULL)
     {
@@ -76,7 +76,7 @@ void app_destroy(struct app_context* app)
        这里 join 等待其结束再释放，避免悬空线程访问已释放内存 */
     if (app->pending_load != NULL)
     {
-        struct track_load_job* job = app->pending_load;
+        struct track_load_job_s* job = app->pending_load;
         SDL_WaitThread(job->thread, NULL);
         if (job->decoder != NULL)
         {
@@ -127,7 +127,7 @@ void app_destroy(struct app_context* app)
     /* 插件纹理兜底清理（插件未释放的残留，退出时统一销毁） */
     while (app->live_textures != NULL)
     {
-        struct live_texture* doomed = app->live_textures;
+        struct live_texture_s* doomed = app->live_textures;
         app->live_textures = doomed->next;
         if (doomed->tex != NULL && app->renderer != NULL)
         {
@@ -181,9 +181,9 @@ void app_destroy(struct app_context* app)
 /* ---------- 配置与歌曲列表 ---------- */
 
 /* m3u8 解析（定义在后，collect_initial_tracks 需前向声明） */
-static void app_add_m3u8(struct app_context* app, const char* m3u8_path);
+static void app_add_m3u8(struct app_context_s* app, const char* m3u8_path);
 
-static void load_config(struct app_context* app)
+static void load_config(struct app_context_s* app)
 {
     config_set_defaults(&app->config);
 
@@ -218,7 +218,7 @@ static int playlist_path_same(const char* a, const char* b)
     }
     return *a == '\0' && *b == '\0';
 }
-static int playlist_has_path(struct app_context* app, const char* path)
+static int playlist_has_path(struct app_context_s* app, const char* path)
 {
     for (int i = 0; i < app->playlist_count; i++)
     {
@@ -231,7 +231,7 @@ static int playlist_has_path(struct app_context* app, const char* path)
 }
 
 /* 扫描目录，只追加列表中不存在的文件；保留已有顺序，新文件追加到末尾 */
-static void append_directory_unique(struct app_context* app, const char* dir)
+static void append_directory_unique(struct app_context_s* app, const char* dir)
 {
     if (app == NULL || dir == NULL || dir[0] == '\0') return;
     char** extra = NULL;
@@ -250,7 +250,7 @@ static void append_directory_unique(struct app_context* app, const char* dir)
     cue_meta_ensure(app, app->playlist_count);
 }
 /* 收集命令行参数、配置目录与默认音乐目录；返回是否来自命令行指定 */
-static int collect_initial_tracks(struct app_context* app, int argc, char** argv)
+static int collect_initial_tracks(struct app_context_s* app, int argc, char** argv)
 {
     int from_arguments = 0;
     for (int i = 1; i < argc; i++)
@@ -322,10 +322,10 @@ static int collect_initial_tracks(struct app_context* app, int argc, char** argv
 }
 
 /* 播放历史：最近 YIA_PLAY_HISTORY_MAX 首（环形；同曲连续播放仅更新时间） */
-#define YIA_PLAY_HISTORY_MAX ((int)(sizeof(((struct app_context*)0)->history) / \
-                                  sizeof(((struct app_context*)0)->history[0])))
+#define YIA_PLAY_HISTORY_MAX ((int)(sizeof(((struct app_context_s*)0)->history) / \
+                                  sizeof(((struct app_context_s*)0)->history[0])))
 
-static void app_push_history(struct app_context* app)
+static void app_push_history(struct app_context_s* app)
 {
     if (app == NULL || app->current_index < 0 || app->current_index >= app->playlist_count)
     {
@@ -360,9 +360,9 @@ static void app_push_history(struct app_context* app)
 }
 
 /* 插件事件：当前曲目信息广播 */
-static void notify_track_event(struct app_context* app, int event)
+static void notify_track_event(struct app_context_s* app, int event)
 {
-    yia_track_info info;
+    yia_track_info_t info;
     if (app->current_index >= 0)
     {
         /* 切歌/元数据就绪时刷新一次时长缓存（此后 UI 每帧读缓存，不碰解码锁） */
@@ -393,14 +393,14 @@ static void notify_track_event(struct app_context* app, int event)
 }
 
 /* 插件事件：播放状态广播 */
-static void notify_state_event(struct app_context* app)
+static void notify_state_event(struct app_context_s* app)
 {
     int state = (int)audio_player_get_state(app->player);
     plugins_notify(app, YIA_EVENT_STATE_CHANGED, &state);
 }
 
 /* 插件事件：音量广播 */
-static void notify_volume_event(struct app_context* app)
+static void notify_volume_event(struct app_context_s* app)
 {
     plugins_notify(app, YIA_EVENT_VOLUME, &app->volume);
 }
@@ -445,7 +445,7 @@ static const char* visual_style_text(int style)
 }
 
 /* 读取当前曲目的元数据（缺失时回退到文件名） */
-static void set_track_metadata(struct app_context* app, const struct audio_decoder* decoder, const char* path)
+static void set_track_metadata(struct app_context_s* app, const struct audio_decoder_s* decoder, const char* path)
 {
     const char* title = audio_decoder_get_title(decoder);
     const char* artist = audio_decoder_get_artist(decoder);
@@ -472,9 +472,9 @@ static void set_track_metadata(struct app_context* app, const struct audio_decod
  * 全部操作 playlist + playlist_names 双数组并同步缓存；
  * 当前曲目/预载解码器的索引同步前移；操作后触发 QUEUE_CHANGED。 */
 
-static void app_save_playlist(struct app_context* app);
+static void app_save_playlist(struct app_context_s* app);
 
-void app_queue_remove(struct app_context* app, int index)
+void app_queue_remove(struct app_context_s* app, int index)
 {
     if (app == NULL || index < 0 || index >= app->playlist_count)
     {
@@ -528,7 +528,7 @@ void app_queue_remove(struct app_context* app, int index)
     plugins_notify(app, YIA_EVENT_QUEUE_CHANGED, NULL);
 }
 
-void app_queue_move(struct app_context* app, int from, int to)
+void app_queue_move(struct app_context_s* app, int from, int to)
 {
     if (app == NULL || from == to ||
         from < 0 || from >= app->playlist_count ||
@@ -593,7 +593,7 @@ void app_queue_move(struct app_context* app, int from, int to)
     plugins_notify(app, YIA_EVENT_QUEUE_CHANGED, NULL);
 }
 
-void app_queue_shuffle(struct app_context* app)
+void app_queue_shuffle(struct app_context_s* app)
 {
     if (app == NULL || app->playlist_count <= 1)
     {
@@ -656,80 +656,11 @@ void app_queue_shuffle(struct app_context* app)
     plugins_notify(app, YIA_EVENT_QUEUE_CHANGED, NULL);
 }
 
-void app_queue_sort_by_path(struct app_context* app)
-{
-    if (app == NULL || app->playlist_count <= 1)
-    {
-        return;
-    }
-
-    /* 简单插入排序（列表一般 < 千首） */
-    const char* current_path = app->current_index >= 0 ? app->playlist[app->current_index] : NULL;
-
-    for (int i = 1; i < app->playlist_count; i++)
-    {
-        char* key_path = app->playlist[i];
-        char* key_name = (i < app->playlist_names_count) ? app->playlist_names[i] : NULL;
-        double key_off = app->cue_offsets != NULL ? app->cue_offsets[i] : 0.0;
-        double key_dur = app->cue_durations != NULL ? app->cue_durations[i] : 0.0;
-        char* key_cue = app->cue_titles != NULL ? app->cue_titles[i] : NULL;
-        int j = i - 1;
-        while (j >= 0 && SDL_strcmp(app->playlist[j], key_path) > 0)
-        {
-            app->playlist[j + 1] = app->playlist[j];
-            if (app->cue_offsets != NULL)
-            {
-                app->cue_offsets[j + 1] = app->cue_offsets[j];
-                app->cue_durations[j + 1] = app->cue_durations[j];
-                app->cue_titles[j + 1] = app->cue_titles[j];
-            }
-            if (j + 1 < app->playlist_names_count && j < app->playlist_names_count)
-            {
-                app->playlist_names[j + 1] = app->playlist_names[j];
-            }
-            j--;
-        }
-        app->playlist[j + 1] = key_path;
-        if (app->cue_offsets != NULL)
-        {
-            app->cue_offsets[j + 1] = key_off;
-            app->cue_durations[j + 1] = key_dur;
-            app->cue_titles[j + 1] = key_cue;
-        }
-        if (j + 1 < app->playlist_names_count && key_name != NULL)
-        {
-            app->playlist_names[j + 1] = key_name;
-        }
-    }
-
-    if (current_path != NULL)
-    {
-        for (int i = 0; i < app->playlist_count; i++)
-        {
-            if (SDL_strcmp(app->playlist[i], current_path) == 0)
-            {
-                app->current_index = i;
-                break;
-            }
-        }
-    }
-
-    app_save_playlist(app);
-    plugins_notify(app, YIA_EVENT_QUEUE_CHANGED, NULL);
-}
 
 /* ---------- DSP 音频处理槽位（解码线程调用，实时约束） ---------- */
 
-void app_register_dsp(struct app_context* app, yia_dsp_fn fn, void* userdata)
-{
-    if (app == NULL || app->player == NULL)
-    {
-        return;
-    }
-    audio_player_set_dsp(app->player, fn, userdata);
-}
 
-static void sync_playlist_names(struct app_context* app)
+static void sync_playlist_names(struct app_context_s* app)
 {
     if (app == NULL || app->playlist_count <= app->playlist_names_count)
     {
@@ -769,7 +700,7 @@ static void sync_playlist_names(struct app_context* app)
 /* ---------- CUE 分轨元数据（并行数组，与 playlist 同步扩容/移动） ---------- */
 
 /* 扩容到至少 count 项；新项 offset/duration=0、title=NULL */
-static void cue_meta_ensure(struct app_context* app, int count)
+static void cue_meta_ensure(struct app_context_s* app, int count)
 {
     if (app == NULL || count <= app->cue_meta_capacity)
     {
@@ -806,7 +737,7 @@ static void cue_meta_ensure(struct app_context* app, int count)
     app->cue_meta_capacity = capacity;
 }
 
-static void cue_meta_free(struct app_context* app)
+static void cue_meta_free(struct app_context_s* app)
 {
     if (app == NULL)
     {
@@ -829,7 +760,7 @@ static void cue_meta_free(struct app_context* app)
 }
 
 /* 直接追加一个曲目（path + CUE 元数据）到播放列表 */
-static void playlist_append_direct(struct app_context* app, const char* path,
+static void playlist_append_direct(struct app_context_s* app, const char* path,
                                    double offset, double duration, const char* title)
 {
     if (app == NULL || path == NULL)
@@ -860,9 +791,9 @@ static void playlist_append_direct(struct app_context* app, const char* path,
 }
 
 /* CUE 文件展开为多轨（同一音频文件 + 各轨偏移） */
-static void expand_cue(struct app_context* app, const char* cue_path)
+static void expand_cue(struct app_context_s* app, const char* cue_path)
 {
-    struct cue_track* tracks = NULL;
+    struct cue_track_s* tracks = NULL;
     int count = 0;
     if (utils_cue_parse(cue_path, &tracks, &count) != 0 || count == 0)
     {
@@ -939,16 +870,16 @@ static void expand_cue(struct app_context* app, const char* cue_path)
 /* 后台线程：只打开解码器，不触碰 app / player 任何状态 */
 static int SDLCALL track_load_thread_func(void* data)
 {
-    struct track_load_job* job = (struct track_load_job*)data;
+    struct track_load_job_s* job = (struct track_load_job_s*)data;
     job->result = audio_decoder_open(&job->decoder, job->path);
     SDL_SetAtomicInt(&job->done, 1);
     return job->result;
 }
 
 /* 丢弃已完成的预载（join 回收线程；未完成则留给主循环轮询） */
-static void cleanup_pending_load(struct app_context* app)
+static void cleanup_pending_load(struct app_context_s* app)
 {
-    struct track_load_job* job = app->pending_load;
+    struct track_load_job_s* job = app->pending_load;
     if (job == NULL || !SDL_GetAtomicInt(&job->done))
     {
         return;
@@ -972,7 +903,7 @@ static void cleanup_pending_load(struct app_context* app)
 }
 
 /* 按循环模式推断"下一首"；-1 表示无需预载（随机 / 已到末尾 / 单曲循环） */
-static int next_track_index(const struct app_context* app)
+static int next_track_index(const struct app_context_s* app)
 {
     switch (app->config.loop_mode)
     {
@@ -992,7 +923,7 @@ static int next_track_index(const struct app_context* app)
 }
 
 /* 为下一首启动后台预载（同时只允许一个在途任务） */
-static void maybe_preload_next(struct app_context* app)
+static void maybe_preload_next(struct app_context_s* app)
 {
     if (app == NULL || app->current_index < 0 || app->playlist_count < 2)
     {
@@ -1009,7 +940,7 @@ static void maybe_preload_next(struct app_context* app)
         return;
     }
 
-    struct track_load_job* job = (struct track_load_job*)yia_calloc(1, sizeof(struct track_load_job));
+    struct track_load_job_s* job = (struct track_load_job_s*)yia_calloc(1, sizeof(struct track_load_job_s));
     if (job == NULL)
     {
         return;
@@ -1034,7 +965,7 @@ static void maybe_preload_next(struct app_context* app)
 
 /* ---------- 播放控制 ---------- */
 
-static void update_window_title(const struct app_context* app)
+static void update_window_title(const struct app_context_s* app)
 {
     char window_title[512];
     if (app->title[0] != '\0')
@@ -1048,7 +979,7 @@ static void update_window_title(const struct app_context* app)
     SDL_SetWindowTitle(app->window, window_title);
 }
 
-void app_load_track(struct app_context* app, int index, int autoplay)
+void app_load_track(struct app_context_s* app, int index, int autoplay)
 {
     if (app == NULL || index < 0 || index >= app->playlist_count)
     {
@@ -1056,10 +987,10 @@ void app_load_track(struct app_context* app, int index, int autoplay)
     }
 
     const char* path = app->playlist[index];
-    struct audio_decoder* decoder = NULL;
+    struct audio_decoder_s* decoder = NULL;
 
     /* 优先接管已完成的预载结果（后台已打开，切歌零阻塞） */
-    struct track_load_job* job = app->pending_load;
+    struct track_load_job_s* job = app->pending_load;
     if (job != NULL && job->index == index && SDL_GetAtomicInt(&job->done))
     {
         SDL_WaitThread(job->thread, NULL);   /* join：decoder 写入已对主线程可见 */
@@ -1138,7 +1069,7 @@ void app_load_track(struct app_context* app, int index, int autoplay)
 }
 
 /* 从解码器提取内嵌封面；GPU 纹理延迟到下一帧开始前创建（渲染中被回调时不能建纹理） */
-static void refresh_album_art(struct app_context* app, const struct audio_decoder* decoder)
+static void refresh_album_art(struct app_context_s* app, const struct audio_decoder_s* decoder)
 {
     if (app->album_texture != NULL)
     {
@@ -1171,7 +1102,7 @@ static void refresh_album_art(struct app_context* app, const struct audio_decode
 }
 
 /* 在帧开始、命令缓冲获取前应用封面纹理，避免在渲染回调里创建 GPU 纹理失败 */
-static void apply_pending_album_art(struct app_context* app)
+static void apply_pending_album_art(struct app_context_s* app)
 {
     if (app->album_texture_pending_destroy != NULL)
     {
@@ -1194,7 +1125,7 @@ static void apply_pending_album_art(struct app_context* app)
     }
 }
 
-void app_add_paths(struct app_context* app, const char* const* paths, int count, int autoplay_first)
+void app_add_paths(struct app_context_s* app, const char* const* paths, int count, int autoplay_first)
 {
     if (app == NULL || paths == NULL || count <= 0)
     {
@@ -1234,7 +1165,7 @@ void app_add_paths(struct app_context* app, const char* const* paths, int count,
 /* ---------- 播放列表持久化（m3u8） ---------- */
 
 /* 保存当前列表为 m3u8（exe 同目录 yiamusic_playlist.m3u8，绝对路径写入） */
-static void app_save_playlist(struct app_context* app)
+static void app_save_playlist(struct app_context_s* app)
 {
     if (app == NULL || app->playlist_count == 0)
     {
@@ -1311,7 +1242,7 @@ static void app_save_playlist(struct app_context* app)
     app_show_toast(app, ui_text("toast_saved"), unique_count);
 }
 
-void app_remove_track(struct app_context* app, int index)
+void app_remove_track(struct app_context_s* app, int index)
 {
     if (app == NULL || index < 0 || index >= app->playlist_count)
     {
@@ -1321,7 +1252,7 @@ void app_remove_track(struct app_context* app, int index)
     /* 预载目标恰为被删曲目：先回收后台线程，避免其索引随列表收缩失效 */
     if (app->pending_load != NULL && app->pending_load->index == index)
     {
-        struct track_load_job* job = app->pending_load;
+        struct track_load_job_s* job = app->pending_load;
         SDL_WaitThread(job->thread, NULL);
         if (job->decoder != NULL)
         {
@@ -1381,7 +1312,7 @@ void app_remove_track(struct app_context* app, int index)
 }
 
 /* 解析 m3u8 并加入列表：绝对路径直接用；相对路径基于 m3u8 所在目录拼接 */
-static void app_add_m3u8(struct app_context* app, const char* m3u8_path)
+static void app_add_m3u8(struct app_context_s* app, const char* m3u8_path)
 {
     if (app == NULL || m3u8_path == NULL)
     {
@@ -1586,7 +1517,7 @@ static void app_add_m3u8(struct app_context* app, const char* m3u8_path)
     }
 }
 
-void app_next_track(struct app_context* app, int auto_advance)
+void app_next_track(struct app_context_s* app, int auto_advance)
 {
     if (app == NULL || app->playlist_count == 0)
     {
@@ -1647,7 +1578,7 @@ void app_next_track(struct app_context* app, int auto_advance)
     }
 }
 
-void app_prev_track(struct app_context* app)
+void app_prev_track(struct app_context_s* app)
 {
     if (app == NULL || app->playlist_count == 0)
     {
@@ -1669,7 +1600,7 @@ void app_prev_track(struct app_context* app)
     app_load_track(app, index, 1);
 }
 
-void app_toggle_pause(struct app_context* app)
+void app_toggle_pause(struct app_context_s* app)
 {
     if (app == NULL || app->current_index < 0)
     {
@@ -1698,7 +1629,7 @@ void app_toggle_pause(struct app_context* app)
     }
 }
 
-void app_seek_to(struct app_context* app, double seconds)
+void app_seek_to(struct app_context_s* app, double seconds)
 {
     if (app == NULL || app->current_index < 0)
     {
@@ -1724,7 +1655,7 @@ void app_seek_to(struct app_context* app, double seconds)
 
 /* ---------- 收藏曲目（持久化 exe 同目录 yiamusic.favorites，一行一个路径） ---------- */
 
-static void favorites_save(const struct app_context* app)
+static void favorites_save(const struct app_context_s* app)
 {
     const char* base_path = SDL_GetBasePath();
     if (base_path == NULL)
@@ -1748,7 +1679,7 @@ static void favorites_save(const struct app_context* app)
     SDL_CloseIO(io);
 }
 
-static void favorites_load(struct app_context* app)
+static void favorites_load(struct app_context_s* app)
 {
     const char* base_path = SDL_GetBasePath();
     if (base_path == NULL)
@@ -1806,7 +1737,7 @@ static void favorites_load(struct app_context* app)
     }
 }
 
-int app_is_favorite(const struct app_context* app, int index)
+int app_is_favorite(const struct app_context_s* app, int index)
 {
     if (app == NULL || index < 0 || index >= app->playlist_count)
     {
@@ -1822,7 +1753,7 @@ int app_is_favorite(const struct app_context* app, int index)
     return 0;
 }
 
-void app_toggle_favorite_index(struct app_context* app, int index)
+void app_toggle_favorite_index(struct app_context_s* app, int index)
 {
     if (app == NULL || index < 0 || index >= app->playlist_count)
     {
@@ -1867,7 +1798,7 @@ void app_toggle_favorite_index(struct app_context* app, int index)
     plugins_notify(app, YIA_EVENT_FAVORITE_CHANGED, &index);
 }
 
-void app_toggle_favorite(struct app_context* app)
+void app_toggle_favorite(struct app_context_s* app)
 {
     if (app != NULL)
     {
@@ -1877,7 +1808,7 @@ void app_toggle_favorite(struct app_context* app)
 
 /* ---------- 歌词偏移（[ / ] 键 ±0.5 秒，正值歌词提前） ---------- */
 
-void app_cycle_lyrics_offset(struct app_context* app, int direction)
+void app_cycle_lyrics_offset(struct app_context_s* app, int direction)
 {
     if (app == NULL)
     {
@@ -1889,7 +1820,7 @@ void app_cycle_lyrics_offset(struct app_context* app, int direction)
 
 /* ---------- A-B 循环 / 睡眠定时 ---------- */
 
-void app_toggle_ab(struct app_context* app)
+void app_toggle_ab(struct app_context_s* app)
 {
     if (app == NULL)
     {
@@ -1913,7 +1844,7 @@ void app_toggle_ab(struct app_context* app)
                   utils_format_time_buffer(app->ab_start));
 }
 
-void app_set_ab_end(struct app_context* app)
+void app_set_ab_end(struct app_context_s* app)
 {
     if (app == NULL)
     {
@@ -1948,7 +1879,7 @@ void app_set_ab_end(struct app_context* app)
 static const int g_sleep_steps[] = { 0, 15, 30, 60 };
 #define SLEEP_STEP_COUNT ((int)(sizeof(g_sleep_steps) / sizeof(g_sleep_steps[0])))
 
-void app_cycle_sleep(struct app_context* app)
+void app_cycle_sleep(struct app_context_s* app)
 {
     if (app == NULL)
     {
@@ -1979,7 +1910,7 @@ void app_cycle_sleep(struct app_context* app)
     }
 }
 
-void app_cycle_loop_mode(struct app_context* app)
+void app_cycle_loop_mode(struct app_context_s* app)
 {
     if (app == NULL)
     {
@@ -1993,7 +1924,7 @@ void app_cycle_loop_mode(struct app_context* app)
 static const float speed_steps[] = { 0.75f, 1.0f, 1.25f, 1.5f, 2.0f };
 #define SPEED_STEP_COUNT ((int)(sizeof(speed_steps) / sizeof(speed_steps[0])))
 
-void app_cycle_speed(struct app_context* app, int direction)
+void app_cycle_speed(struct app_context_s* app, int direction)
 {
     if (app == NULL)
     {
@@ -2027,7 +1958,7 @@ static int g_bg_ready;
 static int g_bg_transition;
 static double g_bg_blend;
 
-static void update_background_transition(struct app_context* app, double dt)
+static void update_background_transition(struct app_context_s* app, double dt)
 {
     if (!g_bg_transition || app == NULL || app->renderer == NULL)
     {
@@ -2053,7 +1984,7 @@ static void update_background_transition(struct app_context* app, double dt)
 }
 
 /* 主题 → 背景管线：清屏色 + 星空渐变上下端（背景 shader 整屏覆盖，必须同时更新） */
-static void apply_theme_background(struct app_context* app)
+static void apply_theme_background(struct app_context_s* app)
 {
     if (app == NULL || app->renderer == NULL)
     {
@@ -2110,7 +2041,7 @@ static void apply_theme_background(struct app_context* app)
 }
 
 
-void app_cycle_theme(struct app_context* app)
+void app_cycle_theme(struct app_context_s* app)
 {    if (app == NULL)
     {
         return;
@@ -2122,7 +2053,7 @@ void app_cycle_theme(struct app_context* app)
     plugins_notify(app, YIA_EVENT_CONFIG_RELOAD, NULL);
 }
 
-void app_set_theme(struct app_context* app, int index)
+void app_set_theme(struct app_context_s* app, int index)
 {
     if (app == NULL || index < 0 || index >= theme_count())
     {
@@ -2134,7 +2065,7 @@ void app_set_theme(struct app_context* app, int index)
     plugins_notify(app, YIA_EVENT_CONFIG_RELOAD, NULL);
 }
 
-void app_toggle_desktop_lyrics(struct app_context* app)
+void app_toggle_desktop_lyrics(struct app_context_s* app)
 {
     if (app == NULL)
     {
@@ -2157,7 +2088,7 @@ void app_toggle_desktop_lyrics(struct app_context* app)
                    theme_get_text(visible ? "off" : "on"));
 }
 
-void app_cycle_visual_style(struct app_context* app)
+void app_cycle_visual_style(struct app_context_s* app)
 {
     if (app == NULL)
     {
@@ -2183,7 +2114,7 @@ void app_cycle_visual_style(struct app_context* app)
     }
 }
 
-void app_adjust_volume(struct app_context* app, float delta)
+void app_adjust_volume(struct app_context_s* app, float delta)
 {
     if (app == NULL)
     {
@@ -2198,7 +2129,7 @@ void app_adjust_volume(struct app_context* app, float delta)
     }
 }
 
-void app_toggle_mute(struct app_context* app)
+void app_toggle_mute(struct app_context_s* app)
 {
     if (app == NULL)
     {
@@ -2273,7 +2204,7 @@ static int eq_preset_name_ok(const char* name)
     return 1;
 }
 
-static void eq_presets_path(struct app_context* app, char* out, size_t out_size)
+static void eq_presets_path(struct app_context_s* app, char* out, size_t out_size)
 {
     (void)app;
     const char* base = SDL_GetBasePath();
@@ -2316,7 +2247,7 @@ static void app_seed_eq_presets(void)
     }
 }
 
-int app_eq_preset_save(struct app_context* app, const char* name)
+int app_eq_preset_save(struct app_context_s* app, const char* name)
 {
     if (app == NULL || !eq_preset_name_ok(name))
     {
@@ -2406,7 +2337,7 @@ int app_eq_preset_save(struct app_context* app, const char* name)
     return 1;
 }
 
-int app_eq_preset_load(struct app_context* app, const char* name)
+int app_eq_preset_load(struct app_context_s* app, const char* name)
 {
     if (app == NULL || !eq_preset_name_ok(name))
     {
@@ -2465,7 +2396,7 @@ int app_eq_preset_load(struct app_context* app, const char* name)
     return 1;
 }
 
-int app_eq_preset_count(struct app_context* app)
+int app_eq_preset_count(struct app_context_s* app)
 {
     char path[YIA_UTILS_MAX_PATH];
     eq_presets_path(app, path, sizeof(path));
@@ -2495,7 +2426,7 @@ int app_eq_preset_count(struct app_context* app)
     return count;
 }
 
-const char* app_eq_preset_name(struct app_context* app, int index)
+const char* app_eq_preset_name(struct app_context_s* app, int index)
 {
     char path[YIA_UTILS_MAX_PATH];
     eq_presets_path(app, path, sizeof(path));
@@ -2553,7 +2484,7 @@ const char* app_eq_preset_name(struct app_context* app, int index)
 
 static void SDLCALL file_dialog_callback(void* userdata, const char* const* filelist, int filter)
 {
-    struct app_context* app = (struct app_context*)userdata;
+    struct app_context_s* app = (struct app_context_s*)userdata;
 
     (void)filter;
     if (app == NULL || app->pending_mutex == NULL)
@@ -2588,7 +2519,7 @@ static void SDLCALL file_dialog_callback(void* userdata, const char* const* file
     SDL_UnlockMutex(app->pending_mutex);
 }
 
-void app_open_file_dialog(struct app_context* app)
+void app_open_file_dialog(struct app_context_s* app)
 {
     if (app == NULL || app->window == NULL)
     {
@@ -2602,7 +2533,7 @@ void app_open_file_dialog(struct app_context* app)
     SDL_ShowOpenFileDialog(file_dialog_callback, app, app->window, filters, 2, NULL, true);
 }
 
-void app_open_folder_dialog(struct app_context* app)
+void app_open_folder_dialog(struct app_context_s* app)
 {
     if (app == NULL || app->window == NULL)
     {
@@ -2611,7 +2542,7 @@ void app_open_folder_dialog(struct app_context* app)
     SDL_ShowOpenFolderDialog(file_dialog_callback, app, app->window, NULL, false);
 }
 
-static void consume_pending_paths(struct app_context* app)
+static void consume_pending_paths(struct app_context_s* app)
 {
     char** paths = NULL;
     int count = 0;
@@ -2630,7 +2561,7 @@ static void consume_pending_paths(struct app_context* app)
     {
         if (plugins_loaded())
         {
-            yia_drop_info drop;
+            yia_drop_info_t drop;
             drop.paths = (const char* const*)paths;
             drop.count = count;
             plugins_notify(app, YIA_EVENT_DROP, &drop);
@@ -2642,7 +2573,7 @@ static void consume_pending_paths(struct app_context* app)
 
 /* ---------- 键盘 ---------- */
 
-int app_handle_key(struct app_context* app, SDL_Keycode key, SDL_Scancode scancode, SDL_Keymod mod)
+int app_handle_key(struct app_context_s* app, SDL_Keycode key, SDL_Scancode scancode, SDL_Keymod mod)
 {
     if (app == NULL)
     {
@@ -2832,7 +2763,7 @@ int app_handle_key(struct app_context* app, SDL_Keycode key, SDL_Scancode scanco
 
 /* ---------- 每帧逻辑 ---------- */
 
-static void update_spectrum(struct app_context* app, double delta_seconds)
+static void update_spectrum(struct app_context_s* app, double delta_seconds)
 {
     /* 从播放器取回回调线程写入的 PCM，喂给 FFT */
     static float tap_buffer[8192 * 2];
@@ -2863,7 +2794,7 @@ static void update_spectrum(struct app_context* app, double delta_seconds)
     }
 }
 
-static void handle_track_end(struct app_context* app)
+static void handle_track_end(struct app_context_s* app)
 {
     if (app->current_index < 0 || app->playlist_count == 0)
     {
@@ -2895,7 +2826,7 @@ static void handle_track_end(struct app_context* app)
 
 /* ---------- 临时提示（宿主缓存；渲染由界面插件完成） ---------- */
 
-void app_show_toast(struct app_context* app, const char* fmt, ...)
+void app_show_toast(struct app_context_s* app, const char* fmt, ...)
 {
     if (app == NULL || fmt == NULL)
     {
@@ -2912,7 +2843,7 @@ void app_show_toast(struct app_context* app, const char* fmt, ...)
     app->toast_expire = now + app->toast_total;
 }
 
-void app_notify_activity(struct app_context* app)
+void app_notify_activity(struct app_context_s* app)
 {
     if (app != NULL)
     {
@@ -2922,7 +2853,7 @@ void app_notify_activity(struct app_context* app)
 
 /* ---------- 主循环 ---------- */
 
-void app_run(struct app_context* app)
+void app_run(struct app_context_s* app)
 {
     double last_time = utils_monotonic_seconds();
 
@@ -3148,7 +3079,7 @@ void app_run(struct app_context* app)
             app->next_preload_index = -1;
             if (next >= 0 && next < app->playlist_count && next != app->current_index)
             {
-                const struct audio_decoder* decoder = audio_player_get_decoder(app->player);
+                const struct audio_decoder_s* decoder = audio_player_get_decoder(app->player);
                 if (decoder != NULL)
                 {
                     set_track_metadata(app, decoder, app->playlist[next]);
@@ -3239,7 +3170,7 @@ void app_run(struct app_context* app)
 
 /* ---------- 初始化 ---------- */
 
-int app_initialize(struct app_context* app, int argc, char** argv)
+int app_initialize(struct app_context_s* app, int argc, char** argv)
 {
     track_meta_init();
 

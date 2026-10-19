@@ -3,13 +3,13 @@
 
 #include <SDL3/SDL.h>
 
-struct ui_theme
+struct ui_theme_s
 {
     const char* name;
     float colors[YIA_COLOR_COUNT][4];
 };
 
-static const struct ui_theme g_themes[YIA_THEME_COUNT] = {
+static const struct ui_theme_s g_themes[YIA_THEME_COUNT] = {
     /* warm：暖琥珀（与原 UI 配色一致，切换后视觉不变） */
     { "warm",
       { { 0.016f, 0.018f, 0.028f, 1.0f },   /* BG */
@@ -114,14 +114,14 @@ static const struct ui_theme g_themes[YIA_THEME_COUNT] = {
     }
 };
 
-struct text_pair
+struct text_pair_s
 {
     const char* key;
     const char* zh;
     const char* en;
 };
 
-static const struct text_pair g_texts[] = {
+static const struct text_pair_s g_texts[] = {
     /* 播放模式 / 视觉风格 */
     { "loop_all",       "顺序播放",   "Loop All" },
     { "loop_random",    "随机播放",   "Shuffle" },

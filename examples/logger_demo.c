@@ -11,7 +11,7 @@
 #define FAKE_PCM_BUFFER_SIZE 4096
 
 /* 模拟音频文件句柄 */
-struct fake_audio_file
+struct fake_audio_file_s
 {
     const char* path;
     int sample_rate;
@@ -20,7 +20,7 @@ struct fake_audio_file
 };
 
 /* 模拟打开音频文件：空指针 / 文件不存在 / 权限 三类错误路径 */
-static err_code_t fake_open_audio_file(const char* path, struct fake_audio_file* out_file)
+static err_code_t fake_open_audio_file(const char* path, struct fake_audio_file_s* out_file)
 {
     CHECK_PTR(path);
     CHECK_PTR(out_file);
@@ -41,7 +41,7 @@ static err_code_t fake_open_audio_file(const char* path, struct fake_audio_file*
 }
 
 /* 模拟解码一帧：缓冲区校验 + 流结束 */
-static err_code_t fake_decode_frame(const struct fake_audio_file* file, short* buffer, int buffer_size)
+static err_code_t fake_decode_frame(const struct fake_audio_file_s* file, short* buffer, int buffer_size)
 {
     CHECK_PTR(file);
     CHECK_PTR(buffer);
@@ -74,7 +74,7 @@ static err_code_t fake_init_audio_device(int device_id)
 }
 
 /* 模拟解码器上下文创建：致命内存失败路径（实际不触发） */
-static err_code_t fake_create_decoder(const struct fake_audio_file* file, void** out_decoder)
+static err_code_t fake_create_decoder(const struct fake_audio_file_s* file, void** out_decoder)
 {
     CHECK_PTR(file);
     static int decoder_context = 0;
@@ -87,7 +87,7 @@ static err_code_t fake_create_decoder(const struct fake_audio_file* file, void**
 int main(void)
 {
     short pcm_buffer[FAKE_PCM_BUFFER_SIZE];
-    struct fake_audio_file audio_file;
+    struct fake_audio_file_s audio_file;
     void* decoder = NULL;
     err_code_t code;
 

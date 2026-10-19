@@ -11,15 +11,15 @@
 ```c
 #include "yia_plugin.h"   // 零依赖，单头文件
 
-static void* create(const yia_host_api* api, void* host, uint32_t host_api_size)
+static void* create(const yia_host_api_t* api, void* host, uint32_t host_api_size)
 {
     /* api = 宿主函数表（保存下来用）；host = 宿主句柄（所有 api 函数的首参） */
     return (void*)1;      /* 返回实例指针（ userdata），NULL = 放弃加载 */
 }
 
-YIA_PLUGIN_EXPORT const yia_plugin_desc* yia_plugin_query(uint32_t host_api_version)
+YIA_PLUGIN_EXPORT const yia_plugin_desc_t* yia_plugin_query(uint32_t host_api_version)
 {
-    static yia_plugin_desc desc;
+    static yia_plugin_desc_t desc;
     /* 版本协商：宿主会从自身版本向下逐级询问。
        插件可以严格只认自己编译时的版本（不认就返回 NULL），宿主会回退到该版本；
        新插件也可以接受 host_api_version >= 自己需要的版本，一次命中。 */
@@ -79,7 +79,7 @@ YIA_PLUGIN_EXPORT const yia_plugin_desc* yia_plugin_query(uint32_t host_api_vers
 | `YIA_EVENT_CONFIG_RELOAD`（v7） | 13 | 配置重载完成 |
 | `YIA_EVENT_HOTKEY`（v7） | 15 | 插件注册的热键命中（data = const int* cmd_id） |
 
-## 4. 宿主 API（yia_host_api 函数表）
+## 4. 宿主 API（yia_host_api_t 函数表）
 
 所有函数首参为 `create` 收到的 host 句柄。
 
@@ -228,19 +228,19 @@ api->open_url(host, "https://example.com/live.mp3");
 #include "yia_plugin.h"
 #include "yia_ui.h"
 
-static yia_ui_context ui;
-static yia_ui_node* root;
+static yia_ui_context_t ui;
+static yia_ui_node_t* root;
 
 // create 回调里：
 ui.api = api;
 ui.host = host;
-yia_ui_custom_desc root_desc = {0};
+yia_ui_custom_desc_t root_desc = {0};
 root_desc.base.size = sizeof(root_desc);
 root_desc.base.version = YIA_UI_DESC_VERSION;
 root_desc.base.type = YIA_UI_CUSTOM;
 root = yia_ui_create(&ui, &root_desc.base);
 
-yia_ui_panel_desc pd = {0};
+yia_ui_panel_desc_t pd = {0};
 pd.base.size = sizeof(pd);
 pd.base.version = YIA_UI_DESC_VERSION;
 pd.base.type = YIA_UI_PANEL;
@@ -250,7 +250,7 @@ pd.base.w = 480; pd.base.h = 300;
 pd.radius = 14.0f;
 // pd.color = ...
 
-yia_ui_node* panel = yia_ui_create(&ui, &pd.base);
+yia_ui_node_t* panel = yia_ui_create(&ui, &pd.base);
 yia_ui_add_child(root, panel);
 
 // 每帧：
@@ -359,7 +359,7 @@ api->config_set(host, "hello.show_spectrum", show_on ? "1" : "0");
 
 ## 10. 使用宿主的日志与内存（经 api 表，SDK 唯一入口）
 
-插件**只通过 `yia_host_api` 函数指针表**使用宿主的日志与内存，不需要也不允许
+插件**只通过 `yia_host_api_t` 函数指针表**使用宿主的日志与内存，不需要也不允许
 include 宿主内部头文件（`utils/logger.h`、`utils/memory.h` 不出现在开发包里）：
 
 ```c
@@ -524,7 +524,7 @@ int total = api->get_visual_style_count(host);          /* 插件风格数 */
 const char* name = api->get_visual_style_name(host, 0); /* 0..count-1 */
 
 /* 播放历史：最近 max 条（最近在前，path 归宿主、仅本次回调有效） */
-yia_play_entry history[8];
+yia_play_entry_t history[8];
 int n = api->get_play_history(host, history, 8);
 
 /* 音频格式：无曲目返回 0；codec 如 "flac"/"mp3" */
@@ -567,4 +567,4 @@ api->register_hotkey(host, 'r', 0, /*cmd_id=*/1);
 | v7 | 视觉风格 `register_visual_style/get_visual_style_count/get_visual_style_name`、播放历史 `get_play_history`、音频格式 `get_audio_format`、EQ 预设 `eq_save_preset/eq_load_preset/eq_preset_count/eq_preset_name`、热键 `register_hotkey`；事件 10–15（收藏/倍速/EQ/配置重载/热键）；`draw_album_art_ex` mode 0/1/2 均生效（R15 修复顶点 UV 与圆角 SDF）；`ui_text_input` 字符路由修复（字符自动追加进插件 buf） |
 
 兼容性：宿主通过 `yia_plugin_query` 的版本协商挑一个插件能接受的接口版本，再按
-`yia_host_api.size` 做前缀兼容——旧插件（低版本编译）仍可加载，只是拿不到新增字段。
+`yia_host_api_t.size` 做前缀兼容——旧插件（低版本编译）仍可加载，只是拿不到新增字段。

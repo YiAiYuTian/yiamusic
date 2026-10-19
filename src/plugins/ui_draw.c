@@ -44,7 +44,7 @@ int ui_debug_on(void)
     return enabled;
 }
 
-void ui_debug_rect(const yia_host_api* api, void* host,
+void ui_debug_rect(const yia_host_api_t* api, void* host,
                    float x, float y, float w, float h, const char* label)
 {
     if (!ui_debug_on())
@@ -62,7 +62,7 @@ void ui_debug_rect(const yia_host_api* api, void* host,
     }
 }
 
-void ui_draw_card(const yia_host_api* api, void* host,
+void ui_draw_card(const yia_host_api_t* api, void* host,
                   float x, float y, float w, float h, float radius)
 {
     float s = (radius > 0.0f) ? radius / 18.0f : 1.0f;
@@ -78,7 +78,7 @@ void ui_draw_card(const yia_host_api* api, void* host,
     ui_debug_rect(api, host, x, y, w, h, NULL);
 }
 
-float ui_panel_centered_y(const ui_layout* layout, float panel_height)
+float ui_panel_centered_y(const ui_layout_t* layout, float panel_height)
 {
     if (layout == NULL)
     {

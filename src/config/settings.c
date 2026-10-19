@@ -33,7 +33,7 @@ static int clampi(int v, int lo, int hi)
     return v;
 }
 
-void settings_init(struct app_settings* settings)
+void settings_init(struct app_settings_s* settings)
 {
     if (settings != NULL)
     {
@@ -41,7 +41,7 @@ void settings_init(struct app_settings* settings)
     }
 }
 
-static void settings_set_line(struct app_settings* settings, const char* key, const char* value)
+static void settings_set_line(struct app_settings_s* settings, const char* key, const char* value)
 {
     if (SDL_strcasecmp(key, "theme") == 0)
     {
@@ -95,7 +95,7 @@ static void settings_set_line(struct app_settings* settings, const char* key, co
     }
 }
 
-int settings_load(struct app_settings* settings, const char* path)
+int settings_load(struct app_settings_s* settings, const char* path)
 {
     if (settings == NULL || path == NULL)
     {
@@ -159,7 +159,7 @@ int settings_load(struct app_settings* settings, const char* path)
     return 0;
 }
 
-int settings_save(const struct app_settings* settings, const char* path)
+int settings_save(const struct app_settings_s* settings, const char* path)
 {
     if (settings == NULL || path == NULL)
     {
@@ -231,7 +231,7 @@ int settings_save(const struct app_settings* settings, const char* path)
     return 0;
 }
 
-void settings_apply(const struct app_settings* settings, struct app_config* config)
+void settings_apply(const struct app_settings_s* settings, struct app_config_s* config)
 {
     if (settings == NULL || config == NULL)
     {

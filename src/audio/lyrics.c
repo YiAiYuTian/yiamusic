@@ -6,15 +6,15 @@
 #include <SDL3/SDL.h>
 #include <stdlib.h>
 
-struct lyrics_line
+struct lyrics_line_s
 {
     double time;
     char* text;
 };
 
-struct lyrics
+struct lyrics_s
 {
-    struct lyrics_line* lines;
+    struct lyrics_line_s* lines;
     int count;
 };
 
@@ -235,12 +235,12 @@ static int strip_word_tags_inplace(char* text, int length)
     return out_length;
 }
 
-static void append_line(struct lyrics* lyrics, double time, const char* text, int length)
+static void append_line(struct lyrics_s* lyrics, double time, const char* text, int length)
 {
     trim_spaces(&text, &length);
 
-    struct lyrics_line* grown = (struct lyrics_line*)yia_realloc(
-        lyrics->lines, (size_t)(lyrics->count + 1) * sizeof(struct lyrics_line));
+    struct lyrics_line_s* grown = (struct lyrics_line_s*)yia_realloc(
+        lyrics->lines, (size_t)(lyrics->count + 1) * sizeof(struct lyrics_line_s));
     if (grown == NULL)
     {
         return;
@@ -261,11 +261,11 @@ static void append_line(struct lyrics* lyrics, double time, const char* text, in
 }
 
 /* 按时间排序（插入排序，行数小） */
-static void sort_lines(struct lyrics* lyrics)
+static void sort_lines(struct lyrics_s* lyrics)
 {
     for (int i = 1; i < lyrics->count; i++)
     {
-        struct lyrics_line key = lyrics->lines[i];
+        struct lyrics_line_s key = lyrics->lines[i];
         int j = i - 1;
         while (j >= 0 && lyrics->lines[j].time > key.time)
         {
@@ -278,7 +278,7 @@ static void sort_lines(struct lyrics* lyrics)
 
 /* ---------- 公共接口 ---------- */
 
-struct lyrics* lyrics_load(const char* audio_path)
+struct lyrics_s* lyrics_load(const char* audio_path)
 {
     if (audio_path == NULL)
     {
@@ -351,7 +351,7 @@ struct lyrics* lyrics_load(const char* audio_path)
     }
     SDL_free(raw);
 
-    struct lyrics* lyrics = (struct lyrics*)yia_calloc(1, sizeof(struct lyrics));
+    struct lyrics_s* lyrics = (struct lyrics_s*)yia_calloc(1, sizeof(struct lyrics_s));
     if (lyrics == NULL)
     {
         yia_free(text_utf8);
@@ -441,7 +441,7 @@ struct lyrics* lyrics_load(const char* audio_path)
     return lyrics;
 }
 
-void lyrics_destroy(struct lyrics* lyrics)
+void lyrics_destroy(struct lyrics_s* lyrics)
 {
     if (lyrics == NULL)
     {
@@ -455,12 +455,12 @@ void lyrics_destroy(struct lyrics* lyrics)
     yia_free(lyrics);
 }
 
-int lyrics_line_count(const struct lyrics* lyrics)
+int lyrics_line_count(const struct lyrics_s* lyrics)
 {
     return lyrics != NULL ? lyrics->count : 0;
 }
 
-double lyrics_line_time(const struct lyrics* lyrics, int index)
+double lyrics_line_time(const struct lyrics_s* lyrics, int index)
 {
     if (lyrics == NULL || index < 0 || index >= lyrics->count)
     {
@@ -469,7 +469,7 @@ double lyrics_line_time(const struct lyrics* lyrics, int index)
     return lyrics->lines[index].time;
 }
 
-const char* lyrics_line_text(const struct lyrics* lyrics, int index)
+const char* lyrics_line_text(const struct lyrics_s* lyrics, int index)
 {
     if (lyrics == NULL || index < 0 || index >= lyrics->count)
     {
@@ -478,7 +478,7 @@ const char* lyrics_line_text(const struct lyrics* lyrics, int index)
     return lyrics->lines[index].text;
 }
 
-int lyrics_find_line(const struct lyrics* lyrics, double position)
+int lyrics_find_line(const struct lyrics_s* lyrics, double position)
 {
     if (lyrics == NULL || lyrics->count == 0 || position < lyrics->lines[0].time)
     {

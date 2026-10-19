@@ -1,4 +1,4 @@
-#ifndef YIA_TRACK_META_H
+﻿#ifndef YIA_TRACK_META_H
 #define YIA_TRACK_META_H
 
 /*
@@ -8,7 +8,7 @@
  * URL 流不打开网络，仅回退文件名。
  */
 
-struct track_meta_view
+struct track_meta_view_s
 {
     const char* path;
     const char* title;
@@ -21,9 +21,8 @@ void track_meta_init(void);
 void track_meta_shutdown(void);
 
 /* 成功返回 1；out 指向缓存内部字符串（宿主退出前有效） */
-int track_meta_get(const char* path, struct track_meta_view* out);
+int track_meta_get(const char* path, struct track_meta_view_s* out);
 
 /* 已缓存条目数（诊断用） */
-int track_meta_count(void);
 
 #endif /* YIA_TRACK_META_H */

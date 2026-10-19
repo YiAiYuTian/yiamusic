@@ -21,7 +21,7 @@
 #define DL_FONT_SIZE 30.0f
 #define DL_PREV_SIZE 22.0f
 
-struct desktop_lyrics
+struct desktop_lyrics_s
 {
     HWND hwnd;
     HDC dib_dc;
@@ -69,7 +69,7 @@ static int register_window_class(void)
 }
 
 /* ---------- 分层窗口更新（DIB 32bpp premultiplied alpha） ---------- */
-static int update_layered(struct desktop_lyrics* dl, SDL_Surface* surface)
+static int update_layered(struct desktop_lyrics_s* dl, SDL_Surface* surface)
 {
     if (dl == NULL || surface == NULL)
     {
@@ -143,7 +143,7 @@ static int update_layered(struct desktop_lyrics* dl, SDL_Surface* surface)
 }
 
 /* ---------- 合成一帧（黑底 alpha + 上一行灰 + 当前行白） ---------- */
-static SDL_Surface* compose_frame(struct desktop_lyrics* dl,
+static SDL_Surface* compose_frame(struct desktop_lyrics_s* dl,
                                   const char* prev_text, const char* current_text)
 {
     SDL_Surface* canvas = SDL_CreateSurface(dl->window_w, dl->window_h, SDL_PIXELFORMAT_RGBA32);
@@ -193,7 +193,7 @@ static SDL_Surface* compose_frame(struct desktop_lyrics* dl,
     return canvas;
 }
 
-struct desktop_lyrics* desktop_lyrics_create(const char* font_path)
+struct desktop_lyrics_s* desktop_lyrics_create(const char* font_path)
 {
     if (!register_window_class())
     {
@@ -201,7 +201,7 @@ struct desktop_lyrics* desktop_lyrics_create(const char* font_path)
         return NULL;
     }
 
-    struct desktop_lyrics* dl = (struct desktop_lyrics*)SDL_calloc(1, sizeof(struct desktop_lyrics));
+    struct desktop_lyrics_s* dl = (struct desktop_lyrics_s*)SDL_calloc(1, sizeof(struct desktop_lyrics_s));
     if (dl == NULL)
     {
         return NULL;
@@ -262,7 +262,7 @@ struct desktop_lyrics* desktop_lyrics_create(const char* font_path)
     return dl;
 }
 
-void desktop_lyrics_destroy(struct desktop_lyrics* dl)
+void desktop_lyrics_destroy(struct desktop_lyrics_s* dl)
 {
     if (dl == NULL)
     {
@@ -289,7 +289,7 @@ void desktop_lyrics_destroy(struct desktop_lyrics* dl)
     SDL_free(dl);
 }
 
-void desktop_lyrics_set_visible(struct desktop_lyrics* dl, int visible)
+void desktop_lyrics_set_visible(struct desktop_lyrics_s* dl, int visible)
 {
     if (dl == NULL)
     {
@@ -299,12 +299,12 @@ void desktop_lyrics_set_visible(struct desktop_lyrics* dl, int visible)
     ShowWindow(dl->hwnd, visible ? SW_SHOWNOACTIVATE : SW_HIDE);
 }
 
-int desktop_lyrics_visible(const struct desktop_lyrics* dl)
+int desktop_lyrics_visible(const struct desktop_lyrics_s* dl)
 {
     return dl != NULL && dl->visible;
 }
 
-void desktop_lyrics_set_style(struct desktop_lyrics* dl, float font_size, float opacity)
+void desktop_lyrics_set_style(struct desktop_lyrics_s* dl, float font_size, float opacity)
 {
     if (dl == NULL)
     {
@@ -320,7 +320,7 @@ void desktop_lyrics_set_style(struct desktop_lyrics* dl, float font_size, float 
     }
 }
 
-void desktop_lyrics_tick(struct desktop_lyrics* dl, struct app_context* app)
+void desktop_lyrics_tick(struct desktop_lyrics_s* dl, struct app_context_s* app)
 {
     if (dl == NULL || app == NULL || !dl->visible)
     {
@@ -397,7 +397,7 @@ void desktop_lyrics_tick(struct desktop_lyrics* dl, struct app_context* app)
 #define DL_WINDOW_H 150
 #define DL_FONT_SIZE 30.0f
 
-struct desktop_lyrics
+struct desktop_lyrics_s
 {
     SDL_Window* window;
     SDL_Renderer* renderer;
@@ -443,7 +443,7 @@ static TTF_Font* dl_open_font(const char* path, float size)
     return NULL;
 }
 
-static void dl_update_position(struct desktop_lyrics* dl)
+static void dl_update_position(struct desktop_lyrics_s* dl)
 {
     SDL_Rect bounds;
     if (!SDL_GetDisplayUsableBounds(SDL_GetPrimaryDisplay(), &bounds))
@@ -457,9 +457,9 @@ static void dl_update_position(struct desktop_lyrics* dl)
                           bounds.y + bounds.h - h - 80);
 }
 
-struct desktop_lyrics* desktop_lyrics_create(const char* font_path)
+struct desktop_lyrics_s* desktop_lyrics_create(const char* font_path)
 {
-    struct desktop_lyrics* dl = (struct desktop_lyrics*)SDL_calloc(1, sizeof(*dl));
+    struct desktop_lyrics_s* dl = (struct desktop_lyrics_s*)SDL_calloc(1, sizeof(*dl));
     if (dl == NULL)
     {
         return NULL;
@@ -504,7 +504,7 @@ struct desktop_lyrics* desktop_lyrics_create(const char* font_path)
     return dl;
 }
 
-void desktop_lyrics_destroy(struct desktop_lyrics* dl)
+void desktop_lyrics_destroy(struct desktop_lyrics_s* dl)
 {
     if (dl == NULL)
     {
@@ -525,7 +525,7 @@ void desktop_lyrics_destroy(struct desktop_lyrics* dl)
     SDL_free(dl);
 }
 
-void desktop_lyrics_set_visible(struct desktop_lyrics* dl, int visible)
+void desktop_lyrics_set_visible(struct desktop_lyrics_s* dl, int visible)
 {
     if (dl == NULL)
     {
@@ -543,12 +543,12 @@ void desktop_lyrics_set_visible(struct desktop_lyrics* dl, int visible)
     }
 }
 
-int desktop_lyrics_visible(const struct desktop_lyrics* dl)
+int desktop_lyrics_visible(const struct desktop_lyrics_s* dl)
 {
     return dl != NULL && dl->visible;
 }
 
-void desktop_lyrics_set_style(struct desktop_lyrics* dl, float font_size, float opacity)
+void desktop_lyrics_set_style(struct desktop_lyrics_s* dl, float font_size, float opacity)
 {
     if (dl == NULL)
     {
@@ -564,7 +564,7 @@ void desktop_lyrics_set_style(struct desktop_lyrics* dl, float font_size, float 
     }
 }
 
-static void dl_draw_line(struct desktop_lyrics* dl, TTF_Font* font, float size,
+static void dl_draw_line(struct desktop_lyrics_s* dl, TTF_Font* font, float size,
                          const char* text, SDL_Color color, int y, int align_bottom)
 {
     if (text == NULL || text[0] == '\0' || dl->font == NULL)
@@ -595,7 +595,7 @@ static void dl_draw_line(struct desktop_lyrics* dl, TTF_Font* font, float size,
     SDL_DestroySurface(surf);
 }
 
-static void dl_render(struct desktop_lyrics* dl, const char* prev, const char* current)
+static void dl_render(struct desktop_lyrics_s* dl, const char* prev, const char* current)
 {
     if (dl->renderer == NULL)
     {
@@ -612,7 +612,7 @@ static void dl_render(struct desktop_lyrics* dl, const char* prev, const char* c
     SDL_RenderPresent(dl->renderer);
 }
 
-void desktop_lyrics_tick(struct desktop_lyrics* dl, struct app_context* app)
+void desktop_lyrics_tick(struct desktop_lyrics_s* dl, struct app_context_s* app)
 {
     if (dl == NULL || app == NULL || !dl->visible)
     {

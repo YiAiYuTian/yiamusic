@@ -39,7 +39,7 @@ int utils_scan_add_path(const char* path, char*** out_paths, int* out_count);
 
 /* ---------- CUE sheet ---------- */
 
-struct cue_track
+struct cue_track_s
 {
     char file[YIA_UTILS_MAX_PATH];  /* FILE 行引号内原始文本（相对路径） */
     char title[192];
@@ -48,7 +48,7 @@ struct cue_track
 };
 
 /* 解析 .cue：每 TRACK 一条记录；失败返回 -1，out 由调用方 yia_free */
-int utils_cue_parse(const char* cue_path, struct cue_track** out, int* out_count);
+int utils_cue_parse(const char* cue_path, struct cue_track_s** out, int* out_count);
 /* 是否 .cue 扩展名（不区分大小写） */
 int utils_path_is_cue(const char* path);
 

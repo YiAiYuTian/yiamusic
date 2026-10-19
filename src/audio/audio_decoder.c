@@ -12,7 +12,7 @@
 #include <libavutil/channel_layout.h>
 #include <libswscale/swscale.h>
 
-struct audio_decoder
+struct audio_decoder_s
 {
     AVFormatContext* format_context;
     AVCodecContext* codec_context;
@@ -116,7 +116,7 @@ static void copy_metadata(char* destination, int destination_size, const AVDicti
 }
 
 /* 按当前解码器参数创建重采样器（打开与 seek 后都要调用） */
-static int rebuild_resampler(struct audio_decoder* decoder)
+static int rebuild_resampler(struct audio_decoder_s* decoder)
 {
     AVChannelLayout output_layout = AV_CHANNEL_LAYOUT_STEREO;
 
@@ -144,9 +144,9 @@ static int rebuild_resampler(struct audio_decoder* decoder)
     return 0;
 }
 
-int audio_decoder_open(struct audio_decoder** decoder, const char* path)
+int audio_decoder_open(struct audio_decoder_s** decoder, const char* path)
 {
-    struct audio_decoder* result = (struct audio_decoder*)yia_calloc(1, sizeof(struct audio_decoder));
+    struct audio_decoder_s* result = (struct audio_decoder_s*)yia_calloc(1, sizeof(struct audio_decoder_s));
     const AVCodec* codec = NULL;
     int ret;
 
@@ -438,14 +438,14 @@ int audio_decoder_open(struct audio_decoder** decoder, const char* path)
     return 0;
 }
 
-void audio_decoder_close(struct audio_decoder** decoder)
+void audio_decoder_close(struct audio_decoder_s** decoder)
 {
     if (decoder == NULL || *decoder == NULL)
     {
         return;
     }
 
-    struct audio_decoder* target = *decoder;
+    struct audio_decoder_s* target = *decoder;
 
     if (target->format_context != NULL)
     {
@@ -488,7 +488,7 @@ void audio_decoder_close(struct audio_decoder** decoder)
     *decoder = NULL;
 }
 
-int audio_decoder_read(struct audio_decoder* decoder, float* buffer, int want_frames)
+int audio_decoder_read(struct audio_decoder_s* decoder, float* buffer, int want_frames)
 {
     int written = 0;
     int guard = 0;
@@ -581,7 +581,7 @@ int audio_decoder_read(struct audio_decoder* decoder, float* buffer, int want_fr
     return written;
 }
 
-int audio_decoder_seek(struct audio_decoder* decoder, double seconds)
+int audio_decoder_seek(struct audio_decoder_s* decoder, double seconds)
 {
     if (decoder == NULL)
     {
@@ -617,27 +617,27 @@ int audio_decoder_seek(struct audio_decoder* decoder, double seconds)
     return 0;
 }
 
-double audio_decoder_get_duration(const struct audio_decoder* decoder)
+double audio_decoder_get_duration(const struct audio_decoder_s* decoder)
 {
     return decoder != NULL ? decoder->duration : 0.0;
 }
 
-const char* audio_decoder_get_title(const struct audio_decoder* decoder)
+const char* audio_decoder_get_title(const struct audio_decoder_s* decoder)
 {
     return decoder != NULL ? decoder->title : "";
 }
 
-const char* audio_decoder_get_artist(const struct audio_decoder* decoder)
+const char* audio_decoder_get_artist(const struct audio_decoder_s* decoder)
 {
     return decoder != NULL ? decoder->artist : "";
 }
 
-const char* audio_decoder_get_album(const struct audio_decoder* decoder)
+const char* audio_decoder_get_album(const struct audio_decoder_s* decoder)
 {
     return decoder != NULL ? decoder->album : "";
 }
 
-int audio_decoder_get_format(const struct audio_decoder* decoder,
+int audio_decoder_get_format(const struct audio_decoder_s* decoder,
                              int* out_bit_rate, int* out_sample_rate,
                              int* out_channels, const char** out_codec)
 {
@@ -668,7 +668,7 @@ int audio_decoder_get_format(const struct audio_decoder* decoder,
     return 1;
 }
 
-unsigned char* audio_decoder_load_album_art(const struct audio_decoder* decoder,
+unsigned char* audio_decoder_load_album_art(const struct audio_decoder_s* decoder,
                                             int* out_w, int* out_h)
 {
     if (decoder == NULL || decoder->album_rgba == NULL)

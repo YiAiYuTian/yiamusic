@@ -12,14 +12,14 @@
 #include "yia_plugin.h"
 #include "ui_layout.h"
 
-void ui_draw_card(const yia_host_api* api, void* host,
+void ui_draw_card(const yia_host_api_t* api, void* host,
                   float x, float y, float w, float h, float radius);
 
-float ui_panel_centered_y(const ui_layout* layout, float panel_height);
+float ui_panel_centered_y(const ui_layout_t* layout, float panel_height);
 
 /* 调试视图（环境变量 YIA_UI_DEBUG=1）：控件矩形与标签 */
 int ui_debug_on(void);
-void ui_debug_rect(const yia_host_api* api, void* host,
+void ui_debug_rect(const yia_host_api_t* api, void* host,
                    float x, float y, float w, float h, const char* label);
 
 /* 取路径的 basename（兼容 / 与 \） */

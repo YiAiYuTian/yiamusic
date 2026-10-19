@@ -7,18 +7,18 @@
  * 忽略 [ti:][ar:] 等非时间标签。时间戳格式 mm:ss / mm:ss.xx / mm:ss.xxx。
  */
 
-struct lyrics;
+struct lyrics_s;
 
 /* 加载与音频文件同目录、同主名的 .lrc；不存在或解析为空时返回 NULL */
-struct lyrics* lyrics_load(const char* audio_path);
+struct lyrics_s* lyrics_load(const char* audio_path);
 
-void lyrics_destroy(struct lyrics* lyrics);
+void lyrics_destroy(struct lyrics_s* lyrics);
 
-int lyrics_line_count(const struct lyrics* lyrics);
-double lyrics_line_time(const struct lyrics* lyrics, int index);
-const char* lyrics_line_text(const struct lyrics* lyrics, int index);
+int lyrics_line_count(const struct lyrics_s* lyrics);
+double lyrics_line_time(const struct lyrics_s* lyrics, int index);
+const char* lyrics_line_text(const struct lyrics_s* lyrics, int index);
 
 /* 二分查找：播放位置对应的当前行索引；尚未唱到第一行时返回 -1 */
-int lyrics_find_line(const struct lyrics* lyrics, double position);
+int lyrics_find_line(const struct lyrics_s* lyrics, double position);
 
 #endif /* YIA_LYRICS_H */

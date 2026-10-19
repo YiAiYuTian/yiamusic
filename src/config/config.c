@@ -22,7 +22,7 @@ static const char* trim_line(const char* line, int* length)
     return line + begin;
 }
 
-void config_set_defaults(struct app_config* config)
+void config_set_defaults(struct app_config_s* config)
 {
     SDL_zero(*config);
 
@@ -71,7 +71,7 @@ void config_set_defaults(struct app_config* config)
     config->desktop_lyrics = 0;
 }
 
-int config_load_file(struct app_config* config, const char* path)
+int config_load_file(struct app_config_s* config, const char* path)
 {
     SDL_IOStream* io = SDL_IOFromFile(path, "rb");
     if (io == NULL)

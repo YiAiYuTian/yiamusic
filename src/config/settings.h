@@ -12,7 +12,7 @@
  * 写入使用同目录临时文件 + 原子改名，失败只影响持久化，不影响运行。
  */
 
-struct app_settings
+struct app_settings_s
 {
     int has_theme;
     int theme;
@@ -41,15 +41,15 @@ struct app_settings
     int window_height;
 };
 
-void settings_init(struct app_settings* settings);
+void settings_init(struct app_settings_s* settings);
 
 /* 读取成功后把文件里的键标记为 has_*；文件不存在返回 -1（不是错误） */
-int settings_load(struct app_settings* settings, const char* path);
+int settings_load(struct app_settings_s* settings, const char* path);
 
 /* 原子写入（path.tmp -> path）；返回 0 成功 */
-int settings_save(const struct app_settings* settings, const char* path);
+int settings_save(const struct app_settings_s* settings, const char* path);
 
 /* 把 settings 合并进 config：ini 已显式配置的键保持不动 */
-void settings_apply(const struct app_settings* settings, struct app_config* config);
+void settings_apply(const struct app_settings_s* settings, struct app_config_s* config);
 
 #endif /* YIA_SETTINGS_H */

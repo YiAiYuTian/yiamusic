@@ -13,7 +13,7 @@ static float clampf(float v, float lo, float hi)
     return v;
 }
 
-void ui_layout_update(ui_layout* l, float window_w, float window_h)
+void ui_layout_update(ui_layout_t* l, float window_w, float window_h)
 {
     const float base_w = 1280.0f;
     float s = window_w / base_w;

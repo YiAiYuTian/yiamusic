@@ -10,7 +10,7 @@
  * - 动态处理： attack 上升平滑 / release 指数衰减 / 峰值保持下落
  */
 
-struct audio_fft
+struct audio_fft_s
 {
     int fft_size;
     int half_size;
@@ -100,7 +100,7 @@ static void fft_radix2_inplace(float* real, float* imag, int size,
 /* 对数频段映射：把 FFT bin 按对数频率归并为 bar_count 条。
    create 与 audio_fft_set_bar_count 共用；运行期调整条数时只重算这里，
    滑动窗口与波形数据保持不动（窗口缩放不闪断）。 */
-static void rebuild_bar_mapping(struct audio_fft* analyzer)
+static void rebuild_bar_mapping(struct audio_fft_s* analyzer)
 {
     const float min_bin = 1.0f;
     const float max_bin = (float)analyzer->half_size - 1.0f;
@@ -151,14 +151,14 @@ static void rebuild_bar_mapping(struct audio_fft* analyzer)
     }
 }
 
-struct audio_fft* audio_fft_create(int fft_size, int bar_count)
+struct audio_fft_s* audio_fft_create(int fft_size, int bar_count)
 {
     if (fft_size < 256 || (fft_size & (fft_size - 1)) != 0 || bar_count < 4)
     {
         return NULL;
     }
 
-    struct audio_fft* analyzer = (struct audio_fft*)yia_calloc(1, sizeof(struct audio_fft));
+    struct audio_fft_s* analyzer = (struct audio_fft_s*)yia_calloc(1, sizeof(struct audio_fft_s));
     if (analyzer == NULL)
     {
         return NULL;
@@ -237,7 +237,7 @@ struct audio_fft* audio_fft_create(int fft_size, int bar_count)
     return analyzer;
 }
 
-void audio_fft_destroy(struct audio_fft* analyzer)
+void audio_fft_destroy(struct audio_fft_s* analyzer)
 {
     if (analyzer == NULL)
     {
@@ -264,7 +264,7 @@ void audio_fft_destroy(struct audio_fft* analyzer)
 /* 运行期调整频谱条数：保留滑动窗口与波形数据，只重建 bin 映射与条状态，
    替代 destroy+create（后者会清空窗口导致缩放时频谱闪断）。
    任一步内存分配失败都保持原状态不变，返回 -1。 */
-int audio_fft_set_bar_count(struct audio_fft* analyzer, int bar_count)
+int audio_fft_set_bar_count(struct audio_fft_s* analyzer, int bar_count)
 {
     if (analyzer == NULL || bar_count < 4)
     {
@@ -311,7 +311,7 @@ int audio_fft_set_bar_count(struct audio_fft* analyzer, int bar_count)
 }
 
 /* 执行一次完整的窗口分析并更新 bin 幅值 */
-static void analyze_window(struct audio_fft* analyzer)
+static void analyze_window(struct audio_fft_s* analyzer)
 {
     const int size = analyzer->fft_size;
     float sum_squared = 0.0f;
@@ -360,7 +360,7 @@ static void analyze_window(struct audio_fft* analyzer)
     }
 }
 
-void audio_fft_push_samples(struct audio_fft* analyzer, const float* interleaved_frames, int frame_count)
+void audio_fft_push_samples(struct audio_fft_s* analyzer, const float* interleaved_frames, int frame_count)
 {
     if (analyzer == NULL || interleaved_frames == NULL || frame_count <= 0)
     {
@@ -394,7 +394,7 @@ void audio_fft_push_samples(struct audio_fft* analyzer, const float* interleaved
     }
 }
 
-void audio_fft_mark_idle(struct audio_fft* analyzer, double delta_seconds)
+void audio_fft_mark_idle(struct audio_fft_s* analyzer, double delta_seconds)
 {
     if (analyzer == NULL)
     {
@@ -405,7 +405,7 @@ void audio_fft_mark_idle(struct audio_fft* analyzer, double delta_seconds)
     SDL_memset(analyzer->raw_values, 0, (size_t)analyzer->bar_count * sizeof(float));
 }
 
-void audio_fft_update(struct audio_fft* analyzer, double delta_seconds, float attack, float release)
+void audio_fft_update(struct audio_fft_s* analyzer, double delta_seconds, float attack, float release)
 {
     if (analyzer == NULL)
     {
@@ -460,27 +460,27 @@ void audio_fft_update(struct audio_fft* analyzer, double delta_seconds, float at
     analyzer->energy = SDL_clamp(energy_sum / (float)analyzer->bar_count * 1.6f, 0.0f, 1.0f);
 }
 
-const float* audio_fft_get_bars(const struct audio_fft* analyzer)
+const float* audio_fft_get_bars(const struct audio_fft_s* analyzer)
 {
     return analyzer != NULL ? analyzer->bars : NULL;
 }
 
-int audio_fft_get_bar_count(const struct audio_fft* analyzer)
+int audio_fft_get_bar_count(const struct audio_fft_s* analyzer)
 {
     return analyzer != NULL ? analyzer->bar_count : 0;
 }
 
-const float* audio_fft_get_peaks(const struct audio_fft* analyzer)
+const float* audio_fft_get_peaks(const struct audio_fft_s* analyzer)
 {
     return analyzer != NULL ? analyzer->peak : NULL;
 }
 
-float audio_fft_get_energy(const struct audio_fft* analyzer)
+float audio_fft_get_energy(const struct audio_fft_s* analyzer)
 {
     return analyzer != NULL ? analyzer->energy : 0.0f;
 }
 
-int audio_fft_get_waveform(const struct audio_fft* analyzer, float* out, int max_count)
+int audio_fft_get_waveform(const struct audio_fft_s* analyzer, float* out, int max_count)
 {
     if (analyzer == NULL || out == NULL || max_count <= 0)
     {
@@ -501,7 +501,7 @@ int audio_fft_get_waveform(const struct audio_fft* analyzer, float* out, int max
     return count;
 }
 
-void audio_fft_reset(struct audio_fft* analyzer)
+void audio_fft_reset(struct audio_fft_s* analyzer)
 {
     if (analyzer == NULL)
     {

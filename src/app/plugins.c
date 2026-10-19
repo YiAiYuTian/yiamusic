@@ -43,41 +43,41 @@
 
 #define YIA_MAX_PLUGINS 32
 
-struct loaded_plugin
+struct loaded_plugin_s
 {
     char file_name[128];
     SDL_SharedObject* handle;
-    yia_plugin_desc* desc;
+    yia_plugin_desc_t* desc;
     void* userdata;
     int enabled;
 };
 
-struct plugin_cfg_entry
+struct plugin_cfg_entry_s
 {
     char* key;
     char* value;
 };
 
-struct plugin_system
+struct plugin_system_s
 {
-    struct loaded_plugin items[YIA_MAX_PLUGINS];
+    struct loaded_plugin_s items[YIA_MAX_PLUGINS];
     int count;
-    struct app_context* app;
-    struct yia_host_api host_api;
+    struct app_context_s* app;
+    struct yia_host_api_s host_api;
 
     /* 插件共享配置（v3：key=value，持久化 plugins/plugins.cfg，主线程访问） */
-    struct plugin_cfg_entry* cfg_entries;
+    struct plugin_cfg_entry_s* cfg_entries;
     int cfg_count;
     int cfg_capacity;
     char cfg_path[YIA_UTILS_MAX_PATH];
 };
 
-static struct plugin_system g_plugins;
+static struct plugin_system_s g_plugins;
 
 /* ---------- SEH 崩溃隔离（MSVC / Windows） ---------- */
 
 #ifdef _MSC_VER
-static int crash_disable(struct loaded_plugin* plugin, const char* callback, unsigned long code)
+static int crash_disable(struct loaded_plugin_s* plugin, const char* callback, unsigned long code)
 {
     plugin->enabled = 0;
     LOG_INFO("plugin: 插件 %s 在回调 %s 中崩溃（代码 0x%08lX），已禁用该 DLL",
@@ -195,8 +195,8 @@ static void plugin_cfg_load(void)
                     if (g_plugins.cfg_count >= g_plugins.cfg_capacity)
                     {
                         int new_capacity = g_plugins.cfg_capacity == 0 ? 8 : g_plugins.cfg_capacity * 2;
-                        struct plugin_cfg_entry* grown = (struct plugin_cfg_entry*)yia_realloc(
-                            g_plugins.cfg_entries, (size_t)new_capacity * sizeof(struct plugin_cfg_entry));
+                        struct plugin_cfg_entry_s* grown = (struct plugin_cfg_entry_s*)yia_realloc(
+                            g_plugins.cfg_entries, (size_t)new_capacity * sizeof(struct plugin_cfg_entry_s));
                         if (grown == NULL)
                         {
                             yia_free(key_copy);
@@ -261,7 +261,7 @@ static const char* host_config_get(void* host, const char* key, const char* fall
     return fallback;
 }
 
-/* ---- 音效控制（v3 追加；host = struct app_context*） ---- */
+/* ---- 音效控制（v3 追加；host = struct app_context_s*） ---- */
 
 static int host_get_eq_band_count(void* host)
 {
@@ -271,7 +271,7 @@ static int host_get_eq_band_count(void* host)
 
 static float host_get_eq_gain(void* host, int band)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     float gain[YIA_EQ_BAND_COUNT] = { 0.0f };
     float preamp = 0.0f;
     if (app->player != NULL)
@@ -287,7 +287,7 @@ static float host_get_eq_gain(void* host, int band)
 
 static void host_set_eq_gain(void* host, int band, float db)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->player == NULL || app->eq == NULL)
     {
         return;
@@ -345,8 +345,8 @@ static void host_config_set(void* host, const char* key, const char* value)
     if (g_plugins.cfg_count >= g_plugins.cfg_capacity)
     {
         int new_capacity = g_plugins.cfg_capacity == 0 ? 8 : g_plugins.cfg_capacity * 2;
-        struct plugin_cfg_entry* grown = (struct plugin_cfg_entry*)yia_realloc(
-            g_plugins.cfg_entries, (size_t)new_capacity * sizeof(struct plugin_cfg_entry));
+        struct plugin_cfg_entry_s* grown = (struct plugin_cfg_entry_s*)yia_realloc(
+            g_plugins.cfg_entries, (size_t)new_capacity * sizeof(struct plugin_cfg_entry_s));
         if (grown == NULL)
         {
             return;
@@ -412,46 +412,46 @@ static int host_config_has(void* host, const char* key)
     return 0;
 }
 
-/* ---------- 宿主 API 实现（首参 host = struct app_context*） ---------- */
+/* ---------- 宿主 API 实现（首参 host = struct app_context_s*） ---------- */
 
 static void host_play(void* host)
 {
-    audio_player_play(((struct app_context*)host)->player);
+    audio_player_play(((struct app_context_s*)host)->player);
 }
 
 static void host_pause(void* host)
 {
-    audio_player_pause(((struct app_context*)host)->player);
+    audio_player_pause(((struct app_context_s*)host)->player);
 }
 
 static void host_toggle_pause(void* host)
 {
-    app_toggle_pause((struct app_context*)host);
+    app_toggle_pause((struct app_context_s*)host);
 }
 
 static void host_next_track(void* host)
 {
-    app_next_track((struct app_context*)host, 0);
+    app_next_track((struct app_context_s*)host, 0);
 }
 
 static void host_prev_track(void* host)
 {
-    app_prev_track((struct app_context*)host);
+    app_prev_track((struct app_context_s*)host);
 }
 
 static void host_seek(void* host, double seconds)
 {
-    app_seek_to((struct app_context*)host, seconds);
+    app_seek_to((struct app_context_s*)host, seconds);
 }
 
 static double host_get_position(void* host)
 {
-    return ((struct app_context*)host)->cached_position;
+    return ((struct app_context_s*)host)->cached_position;
 }
 
 static double host_get_duration(void* host)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->cached_duration >= 0.0)
     {
         return app->cached_duration;   /* 每帧读缓存，不碰解码锁（防冻结） */
@@ -461,29 +461,29 @@ static double host_get_duration(void* host)
 
 static int host_get_state(void* host)
 {
-    return (int)audio_player_get_state(((struct app_context*)host)->player);
+    return (int)audio_player_get_state(((struct app_context_s*)host)->player);
 }
 
 static float host_get_volume(void* host)
 {
-    return audio_player_get_volume(((struct app_context*)host)->player);
+    return audio_player_get_volume(((struct app_context_s*)host)->player);
 }
 
 static void host_set_volume(void* host, float volume)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     app->volume = SDL_clamp(volume, 0.0f, 1.0f);
     audio_player_set_volume(app->player, app->volume);
 }
 
 static float host_get_speed(void* host)
 {
-    return audio_player_get_speed(((struct app_context*)host)->player);
+    return audio_player_get_speed(((struct app_context_s*)host)->player);
 }
 
 static void host_set_speed(void* host, float speed)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     float clamped = SDL_clamp(speed, 0.5f, 2.0f);
     audio_player_set_speed(app->player, clamped);
     plugins_notify(app, YIA_EVENT_SPEED_CHANGED, &clamped);
@@ -491,12 +491,12 @@ static void host_set_speed(void* host, float speed)
 
 static int host_get_loop_mode(void* host)
 {
-    return (int)((struct app_context*)host)->config.loop_mode;
+    return (int)((struct app_context_s*)host)->config.loop_mode;
 }
 
 static void host_set_loop_mode(void* host, int mode)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (mode >= APP_LOOP_OFF && mode < APP_LOOP_MODE_COUNT)
     {
         app->config.loop_mode = (enum app_loop_mode)mode;
@@ -505,17 +505,17 @@ static void host_set_loop_mode(void* host, int mode)
 
 static int host_get_track_count(void* host)
 {
-    return ((struct app_context*)host)->playlist_count;
+    return ((struct app_context_s*)host)->playlist_count;
 }
 
 static int host_get_current_index(void* host)
 {
-    return ((struct app_context*)host)->current_index;
+    return ((struct app_context_s*)host)->current_index;
 }
 
 static const char* host_get_track_path(void* host, int index)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (index < 0 || index >= app->playlist_count)
     {
         return NULL;
@@ -525,17 +525,17 @@ static const char* host_get_track_path(void* host, int index)
 
 static void host_load_track(void* host, int index, int autoplay)
 {
-    app_load_track((struct app_context*)host, index, autoplay);
+    app_load_track((struct app_context_s*)host, index, autoplay);
 }
 
 static void host_add_paths(void* host, const char* const* paths, int count)
 {
-    app_add_paths((struct app_context*)host, paths, count, 0);
+    app_add_paths((struct app_context_s*)host, paths, count, 0);
 }
 
-static int host_get_track_info(void* host, yia_track_info* out)
+static int host_get_track_info(void* host, yia_track_info_t* out)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (out == NULL || app->current_index < 0)
     {
         return 0;
@@ -552,48 +552,48 @@ static int host_get_track_info(void* host, yia_track_info* out)
 
 static int host_get_lyrics_line_count(void* host)
 {
-    return lyrics_line_count(((struct app_context*)host)->lyrics);
+    return lyrics_line_count(((struct app_context_s*)host)->lyrics);
 }
 
 static double host_get_lyrics_line_time(void* host, int index)
 {
-    return lyrics_line_time(((struct app_context*)host)->lyrics, index);
+    return lyrics_line_time(((struct app_context_s*)host)->lyrics, index);
 }
 
 static const char* host_get_lyrics_line_text(void* host, int index)
 {
-    return lyrics_line_text(((struct app_context*)host)->lyrics, index);
+    return lyrics_line_text(((struct app_context_s*)host)->lyrics, index);
 }
 
 static int host_find_lyrics_line(void* host, double position)
 {
-    return lyrics_find_line(((struct app_context*)host)->lyrics, position);
+    return lyrics_find_line(((struct app_context_s*)host)->lyrics, position);
 }
 
 static const float* host_get_spectrum_bars(void* host)
 {
-    return audio_fft_get_bars(((struct app_context*)host)->fft);
+    return audio_fft_get_bars(((struct app_context_s*)host)->fft);
 }
 
 static int host_get_spectrum_bar_count(void* host)
 {
-    return audio_fft_get_bar_count(((struct app_context*)host)->fft);
+    return audio_fft_get_bar_count(((struct app_context_s*)host)->fft);
 }
 
 static float host_get_spectrum_energy(void* host)
 {
-    return audio_fft_get_energy(((struct app_context*)host)->fft);
+    return audio_fft_get_energy(((struct app_context_s*)host)->fft);
 }
 
 static int host_get_waveform(void* host, float* out, int max_count)
 {
-    return audio_fft_get_waveform(((struct app_context*)host)->fft, out, max_count);
+    return audio_fft_get_waveform(((struct app_context_s*)host)->fft, out, max_count);
 }
 
 /* 配置键名映射（yiamusic.ini 同名键） */
 static int host_get_config_int(void* host, const char* key, int fallback)
 {
-    const struct app_config* config = &((struct app_context*)host)->config;
+    const struct app_config_s* config = &((struct app_context_s*)host)->config;
     if (key == NULL)
     {
         return fallback;
@@ -612,7 +612,7 @@ static int host_get_config_int(void* host, const char* key, int fallback)
 
 static float host_get_config_float(void* host, const char* key, float fallback)
 {
-    const struct app_config* config = &((struct app_context*)host)->config;
+    const struct app_config_s* config = &((struct app_context_s*)host)->config;
     if (key == NULL)
     {
         return fallback;
@@ -626,7 +626,7 @@ static float host_get_config_float(void* host, const char* key, float fallback)
 
 static const char* host_get_config_string(void* host, const char* key, const char* fallback)
 {
-    const struct app_config* config = &((struct app_context*)host)->config;
+    const struct app_config_s* config = &((struct app_context_s*)host)->config;
     if (key == NULL)
     {
         return fallback;
@@ -639,26 +639,26 @@ static const char* host_get_config_string(void* host, const char* key, const cha
 static void host_draw_quad(void* host, float x, float y, float w, float h, const float rgba[4])
 {
     SDL_FColor color = { rgba[0], rgba[1], rgba[2], rgba[3] };
-    render_gpu_draw_quad(((struct app_context*)host)->renderer, x, y, w, h, color);
+    render_gpu_draw_quad(((struct app_context_s*)host)->renderer, x, y, w, h, color);
 }
 
 static void host_draw_rounded_rect(void* host, float x, float y, float w, float h,
                                    float radius, const float rgba[4])
 {
     SDL_FColor color = { rgba[0], rgba[1], rgba[2], rgba[3] };
-    render_gpu_draw_rounded_rect(((struct app_context*)host)->renderer, x, y, w, h, radius, color);
+    render_gpu_draw_rounded_rect(((struct app_context_s*)host)->renderer, x, y, w, h, radius, color);
 }
 
 static void host_draw_circle(void* host, float x, float y, float radius, const float rgba[4])
 {
     SDL_FColor color = { rgba[0], rgba[1], rgba[2], rgba[3] };
-    render_gpu_draw_circle(((struct app_context*)host)->renderer, x, y, radius, color);
+    render_gpu_draw_circle(((struct app_context_s*)host)->renderer, x, y, radius, color);
 }
 
 static void host_draw_text(void* host, float x, float y, const char* utf8,
                            float size_px, const float rgba[4])
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->text == NULL || utf8 == NULL)
     {
         return;
@@ -669,7 +669,7 @@ static void host_draw_text(void* host, float x, float y, const char* utf8,
 
 static float host_measure_text(void* host, const char* utf8, float size_px)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->text == NULL || utf8 == NULL)
     {
         return 0.0f;
@@ -679,7 +679,7 @@ static float host_measure_text(void* host, const char* utf8, float size_px)
 
 static void host_get_window_size(void* host, int* out_w, int* out_h)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (out_w != NULL)
     {
         *out_w = render_gpu_get_width(app->renderer);
@@ -694,7 +694,7 @@ static void host_toast(void* host, const char* utf8)
 {
     if (utf8 != NULL)
     {
-        app_show_toast((struct app_context*)host, "%s", utf8);
+        app_show_toast((struct app_context_s*)host, "%s", utf8);
     }
 }
 
@@ -768,7 +768,7 @@ static SDL_FColor widget_accent(float k)
 /* SDK 控件自适应：与 builtin_ui 相同基准（1280 宽，0.85..1.8）。
  * 控件位置/尺寸由插件传入，宿主只缩放内部细节（字号、圆角、内边距、热区），
  * 避免插件侧与宿主侧双重缩放。 */
-static float host_ui_scale(struct app_context* app)
+static float host_ui_scale(struct app_context_s* app)
 {
     float w = (float)render_gpu_get_width(app->renderer);
     float s = w / 1280.0f;
@@ -777,13 +777,13 @@ static float host_ui_scale(struct app_context* app)
     return s;
 }
 
-static int widget_hover(const struct app_context* app, float x, float y, float w, float h)
+static int widget_hover(const struct app_context_s* app, float x, float y, float w, float h)
 {
     return app->mouse_inside && app->mouse_x >= x && app->mouse_x <= x + w &&
            app->mouse_y >= y && app->mouse_y <= y + h;
 }
 
-static void widget_draw_label(struct app_context* app, float x, float y,
+static void widget_draw_label(struct app_context_s* app, float x, float y,
                               float w, float h, const char* text, float size, SDL_FColor color)
 {
     if (app->text == NULL || text == NULL)
@@ -833,7 +833,7 @@ static int button_debounce_allow(uint64_t id)
 static int host_ui_button(void* host, uint64_t id, float x, float y,
                           float w, float h, const char* label)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     /* 参数为 1280×800 基准窗口坐标：按当前窗口整体等比缩放（位置与尺寸） */
     float s = host_ui_scale(app);
     x *= s;
@@ -874,7 +874,7 @@ static int host_ui_checkbox(void* host, uint64_t id, float x, float y,
                             const char* label, int* checked)
 {
     (void)id;
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     float s = host_ui_scale(app);
     x *= s;
     y *= s;
@@ -919,7 +919,7 @@ static int host_ui_checkbox(void* host, uint64_t id, float x, float y,
 static float host_ui_slider(void* host, uint64_t id, float x, float y, float width,
                             float value, float min_value, float max_value)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
 
     float s = host_ui_scale(app);
     x *= s;
@@ -966,19 +966,19 @@ static float host_ui_slider(void* host, uint64_t id, float x, float y, float wid
 }
 
 /* 前置声明：组件绘制 helpers 定义在本文件后部 */
-static void api_draw_rounded_rect(struct app_context* app, float x, float y,
+static void api_draw_rounded_rect(struct app_context_s* app, float x, float y,
                                   float w, float h, float radius, const float rgba[4]);
-static void api_draw_rounded_rect_outline(struct app_context* app, float x, float y,
+static void api_draw_rounded_rect_outline(struct app_context_s* app, float x, float y,
                                           float w, float h, float radius, float thickness,
                                           const float rgba[4]);
-static void api_draw_text(struct app_context* app, float x, float y, const char* text,
+static void api_draw_text(struct app_context_s* app, float x, float y, const char* text,
                           float size, const float rgba[4]);
 static void theme_rgba(int slot, float alpha, float out[4]);
 
 static int host_ui_slider_vertical(void* host, uint64_t id, float x, float y,
                                    float w, float h, float* value)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     float s = host_ui_scale(app);
     x *= s;
     y *= s;
@@ -1043,7 +1043,7 @@ static int host_ui_tabs(void* host, uint64_t id, float x, float y, float w, floa
                         const char* const* labels, int count, int* current)
 {
     (void)id;
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     float s = host_ui_scale(app);
     x *= s;
     y *= s;
@@ -1109,7 +1109,7 @@ static int host_ui_tabs(void* host, uint64_t id, float x, float y, float w, floa
 
 static void host_ui_tooltip(void* host, float x, float y, const char* text)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (text == NULL || text[0] == '\0')
     {
         return;
@@ -1149,7 +1149,7 @@ static void host_ui_tooltip(void* host, float x, float y, const char* text)
 static void host_ui_progress_bar(void* host, float x, float y, float width,
                                  float ratio, const float rgba[4])
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     float s = host_ui_scale(app);
     x *= s;
     y *= s;
@@ -1167,7 +1167,7 @@ static void host_ui_progress_bar(void* host, float x, float y, float width,
 
 static void host_ui_badge(void* host, float x, float y, const char* text, const float rgba_text[4])
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (text == NULL || app->text == NULL)
     {
         return;
@@ -1192,12 +1192,12 @@ static void host_ui_badge(void* host, float x, float y, const char* text, const 
 
 static int host_has_album_art(void* host)
 {
-    return ((struct app_context*)host)->album_texture != NULL;
+    return ((struct app_context_s*)host)->album_texture != NULL;
 }
 
 static void host_draw_album_art(void* host, float x, float y, float w, float h, float alpha)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->album_texture == NULL)
     {
         return;
@@ -1208,22 +1208,22 @@ static void host_draw_album_art(void* host, float x, float y, float w, float h, 
 
 static int host_is_favorite(void* host, int index)
 {
-    return app_is_favorite((struct app_context*)host, index);
+    return app_is_favorite((struct app_context_s*)host, index);
 }
 
 static void host_toggle_favorite(void* host, int index)
 {
-    app_toggle_favorite_index((struct app_context*)host, index);
+    app_toggle_favorite_index((struct app_context_s*)host, index);
 }
 
 static double host_get_lyrics_offset(void* host)
 {
-    return ((struct app_context*)host)->lyrics_offset;
+    return ((struct app_context_s*)host)->lyrics_offset;
 }
 
 static void host_set_lyrics_offset(void* host, double offset)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     app->lyrics_offset = SDL_clamp(offset, -10.0, 10.0);
 }
 
@@ -1231,7 +1231,7 @@ static void host_set_lyrics_offset(void* host, double offset)
 
 static void host_get_mouse_state(void* host, float* out_x, float* out_y, int* out_inside)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (out_x != NULL) *out_x = app->mouse_x;
     if (out_y != NULL) *out_y = app->mouse_y;
     if (out_inside != NULL) *out_inside = app->mouse_inside;
@@ -1239,32 +1239,32 @@ static void host_get_mouse_state(void* host, float* out_x, float* out_y, int* ou
 
 static int host_get_mouse_left(void* host)
 {
-    return ((struct app_context*)host)->mouse_left;
+    return ((struct app_context_s*)host)->mouse_left;
 }
 
 static int host_get_mouse_pressed(void* host)
 {
-    return ((struct app_context*)host)->mouse_pressed;
+    return ((struct app_context_s*)host)->mouse_pressed;
 }
 
 static int host_get_mouse_released(void* host)
 {
-    return ((struct app_context*)host)->mouse_released;
+    return ((struct app_context_s*)host)->mouse_released;
 }
 
 static int host_get_mouse_right(void* host)
 {
-    return ((struct app_context*)host)->mouse_right;
+    return ((struct app_context_s*)host)->mouse_right;
 }
 
 static int host_get_mouse_right_pressed(void* host)
 {
-    return ((struct app_context*)host)->mouse_right_pressed;
+    return ((struct app_context_s*)host)->mouse_right_pressed;
 }
 
 static float host_get_mouse_wheel(void* host)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     float value = app->mouse_wheel_accum;
     app->mouse_wheel_accum = 0.0f;
     return value;
@@ -1274,7 +1274,7 @@ static float host_get_mouse_wheel(void* host)
 
 static void* host_create_texture(void* host, int width, int height, const unsigned char* rgba)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->renderer == NULL || rgba == NULL || width <= 0 || height <= 0)
     {
         return NULL;
@@ -1284,7 +1284,7 @@ static void* host_create_texture(void* host, int width, int height, const unsign
     {
         return NULL;
     }
-    struct live_texture* node = (struct live_texture*)yia_malloc(sizeof(struct live_texture));
+    struct live_texture_s* node = (struct live_texture_s*)yia_malloc(sizeof(struct live_texture_s));
     if (node == NULL)
     {
         render_gpu_destroy_texture(app->renderer, tex);
@@ -1298,17 +1298,17 @@ static void* host_create_texture(void* host, int width, int height, const unsign
 
 static void host_destroy_texture(void* host, void* texture)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->renderer == NULL || texture == NULL)
     {
         return;
     }
-    struct live_texture** pp = &app->live_textures;
+    struct live_texture_s** pp = &app->live_textures;
     while (*pp != NULL)
     {
         if ((*pp)->tex == (SDL_GPUTexture*)texture)
         {
-            struct live_texture* doomed = *pp;
+            struct live_texture_s* doomed = *pp;
             *pp = doomed->next;
             yia_free(doomed);
             break;
@@ -1321,7 +1321,7 @@ static void host_destroy_texture(void* host, void* texture)
 static void host_draw_texture(void* host, void* texture, float x, float y, float w, float h,
                               float alpha)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->renderer == NULL || texture == NULL)
     {
         return;
@@ -1333,7 +1333,7 @@ static void host_draw_texture(void* host, void* texture, float x, float y, float
 
 static int host_create_plugin_shader(void* host, const char* fragment_hlsl)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->renderer == NULL || fragment_hlsl == NULL)
     {
         return -1;
@@ -1343,7 +1343,7 @@ static int host_create_plugin_shader(void* host, const char* fragment_hlsl)
 
 static void host_destroy_plugin_shader(void* host, int pipeline_id)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->renderer == NULL || pipeline_id < 0)
     {
         return;
@@ -1365,7 +1365,7 @@ static const char* host_get_ui_text(void* host, const char* key)
 
 static void host_open_url(void* host, const char* url)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app == NULL || url == NULL || url[0] == '\0')
     {
         return;
@@ -1375,7 +1375,7 @@ static void host_open_url(void* host, const char* url)
 
 static void host_draw_plugin_shader(void* host, int pipeline_id, float x, float y, float w, float h)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->renderer == NULL || pipeline_id < 0)
     {
         return;
@@ -1385,42 +1385,42 @@ static void host_draw_plugin_shader(void* host, int pipeline_id, float x, float 
 
 static void host_mark_plugin_ui_hover(void* host)
 {
-    ((struct app_context*)host)->mouse_over_plugin = 1;
+    ((struct app_context_s*)host)->mouse_over_plugin = 1;
 }
 
 static void host_set_progress_dragging(void* host, int dragging)
 {
-    ((struct app_context*)host)->progress_dragging = dragging ? 1 : 0;
+    ((struct app_context_s*)host)->progress_dragging = dragging ? 1 : 0;
 }
 
 static int host_get_ab_active(void* host)
 {
-    return ((struct app_context*)host)->ab_active;
+    return ((struct app_context_s*)host)->ab_active;
 }
 
 static double host_get_ab_start(void* host)
 {
-    return ((struct app_context*)host)->ab_start;
+    return ((struct app_context_s*)host)->ab_start;
 }
 
 static double host_get_ab_end(void* host)
 {
-    return ((struct app_context*)host)->ab_end;
+    return ((struct app_context_s*)host)->ab_end;
 }
 
 static int host_get_sleep_minutes(void* host)
 {
-    return ((struct app_context*)host)->sleep_minutes;
+    return ((struct app_context_s*)host)->sleep_minutes;
 }
 
 static double host_get_sleep_deadline(void* host)
 {
-    return ((struct app_context*)host)->sleep_deadline;
+    return ((struct app_context_s*)host)->sleep_deadline;
 }
 
 static int host_get_toast(void* host, char* out_text, int out_size, float* out_age_ratio)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     double now = utils_monotonic_seconds();
 
     if (app->toast_expire <= 0.0 || now >= app->toast_expire)
@@ -1440,12 +1440,12 @@ static int host_get_toast(void* host, char* out_text, int out_size, float* out_a
 
 static int host_get_visual_style(void* host)
 {
-    return (int)((struct app_context*)host)->config.visual_style;
+    return (int)((struct app_context_s*)host)->config.visual_style;
 }
 
 static void host_set_visual_style(void* host, int style)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (style >= APP_VISUAL_BARS && style < APP_VISUAL_STYLE_COUNT)
     {
         app->config.visual_style = (enum app_visual_style)style;
@@ -1454,7 +1454,7 @@ static void host_set_visual_style(void* host, int style)
 
 static double host_get_last_activity(void* host)
 {
-    return ((struct app_context*)host)->last_activity;
+    return ((struct app_context_s*)host)->last_activity;
 }
 
 static const char* host_format_time(void* host, double seconds)
@@ -1467,7 +1467,7 @@ static void host_draw_triangle(void* host, float x1, float y1, float x2, float y
                                float x3, float y3, const float rgba[4])
 {
     SDL_FColor color = { rgba[0], rgba[1], rgba[2], rgba[3] };
-    render_gpu_draw_filled_triangle(((struct app_context*)host)->renderer,
+    render_gpu_draw_filled_triangle(((struct app_context_s*)host)->renderer,
                                     x1, y1, x2, y2, x3, y3, color);
 }
 
@@ -1478,7 +1478,7 @@ static void host_draw_colored_triangle(void* host, float x1, float y1, const flo
     SDL_FColor c1 = { rgba1[0], rgba1[1], rgba1[2], rgba1[3] };
     SDL_FColor c2 = { rgba2[0], rgba2[1], rgba2[2], rgba2[3] };
     SDL_FColor c3 = { rgba3[0], rgba3[1], rgba3[2], rgba3[3] };
-    render_gpu_draw_colored_triangle(((struct app_context*)host)->renderer,
+    render_gpu_draw_colored_triangle(((struct app_context_s*)host)->renderer,
                                      x1, y1, c1, x2, y2, c2, x3, y3, c3);
 }
 
@@ -1487,7 +1487,7 @@ static void host_draw_gradient_quad(void* host, float x, float y, float w, float
 {
     SDL_FColor top = { rgba_top[0], rgba_top[1], rgba_top[2], rgba_top[3] };
     SDL_FColor bottom = { rgba_bottom[0], rgba_bottom[1], rgba_bottom[2], rgba_bottom[3] };
-    render_gpu_draw_gradient_quad(((struct app_context*)host)->renderer, x, y, w, h, top, bottom);
+    render_gpu_draw_gradient_quad(((struct app_context_s*)host)->renderer, x, y, w, h, top, bottom);
 }
 
 static void host_draw_ring_arc(void* host, float center_x, float center_y,
@@ -1495,7 +1495,7 @@ static void host_draw_ring_arc(void* host, float center_x, float center_y,
                                float start_angle_deg, float end_angle_deg, const float rgba[4])
 {
     SDL_FColor color = { rgba[0], rgba[1], rgba[2], rgba[3] };
-    render_gpu_draw_ring_arc(((struct app_context*)host)->renderer,
+    render_gpu_draw_ring_arc(((struct app_context_s*)host)->renderer,
                              center_x, center_y, radius_inner, radius_outer,
                              start_angle_deg, end_angle_deg, color);
 }
@@ -1504,28 +1504,28 @@ static void host_draw_rect_outline(void* host, float x, float y, float w, float 
                                    float thickness, const float rgba[4])
 {
     SDL_FColor color = { rgba[0], rgba[1], rgba[2], rgba[3] };
-    render_gpu_draw_rect_outline(((struct app_context*)host)->renderer, x, y, w, h, thickness, color);
+    render_gpu_draw_rect_outline(((struct app_context_s*)host)->renderer, x, y, w, h, thickness, color);
 }
 
 static void host_draw_line(void* host, float x1, float y1, float x2, float y2,
                            float thickness, const float rgba[4])
 {
     SDL_FColor color = { rgba[0], rgba[1], rgba[2], rgba[3] };
-    render_gpu_draw_line(((struct app_context*)host)->renderer, x1, y1, x2, y2, thickness, color);
+    render_gpu_draw_line(((struct app_context_s*)host)->renderer, x1, y1, x2, y2, thickness, color);
 }
 
 static void host_draw_rounded_rect_outline(void* host, float x, float y, float w, float h,
                                            float radius, float thickness, const float rgba[4])
 {
     SDL_FColor color = { rgba[0], rgba[1], rgba[2], rgba[3] };
-    render_gpu_draw_rounded_rect_outline(((struct app_context*)host)->renderer,
+    render_gpu_draw_rounded_rect_outline(((struct app_context_s*)host)->renderer,
                                          x, y, w, h, radius, thickness, color);
 }
 
 static void host_draw_text_shadow(void* host, float x, float y, const char* utf8,
                                   float size_px, const float rgba[4], float offset_px)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->text == NULL || utf8 == NULL)
     {
         return;
@@ -1539,7 +1539,7 @@ static void host_draw_text_shadow(void* host, float x, float y, const char* utf8
 static void host_draw_text_ellipsized(void* host, float x, float y, const char* utf8,
                                       float size_px, const float rgba[4], float max_width)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->text == NULL || utf8 == NULL)
     {
         return;
@@ -1551,7 +1551,7 @@ static void host_draw_text_ellipsized(void* host, float x, float y, const char* 
 static void host_draw_text_ellipsized_dynamic(void* host, float x, float y, const char* utf8,
                                               float size_px, const float rgba[4], float max_width)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->text == NULL || utf8 == NULL)
     {
         return;
@@ -1563,7 +1563,7 @@ static void host_draw_text_ellipsized_dynamic(void* host, float x, float y, cons
 static void* host_line_layout_create(void* host, const char* utf8, float size_px,
                                      int dynamic, float max_width)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->text == NULL || utf8 == NULL)
     {
         return NULL;
@@ -1578,24 +1578,24 @@ static void* host_line_layout_create(void* host, const char* utf8, float size_px
 
 static void host_line_layout_destroy(void* host, void* layout)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->text == NULL || layout == NULL)
     {
         return;
     }
-    render_text_line_layout_destroy((struct text_line_layout*)layout);
+    render_text_line_layout_destroy((struct text_line_layout_s*)layout);
 }
 
 static void host_line_layout_draw(void* host, void* layout, float x, float y,
                                   float scale, const float rgba[4])
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->renderer == NULL || layout == NULL)
     {
         return;
     }
     SDL_FColor color = { rgba[0], rgba[1], rgba[2], rgba[3] };
-    render_text_line_layout_draw(app->renderer, (const struct text_line_layout*)layout,
+    render_text_line_layout_draw(app->renderer, (const struct text_line_layout_s*)layout,
                                  x, y, scale, color);
 }
 
@@ -1605,7 +1605,7 @@ static void host_draw_text_aligned(void* host, float x, float y, float w, float 
                                    int align_h, int align_v, const char* utf8,
                                    float size_px, const float rgba[4])
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->text == NULL || utf8 == NULL)
     {
         return;
@@ -1636,7 +1636,7 @@ static void host_draw_text_aligned(void* host, float x, float y, float w, float 
 static void host_draw_text_dynamic(void* host, float x, float y, const char* utf8,
                                    float size_px, const float rgba[4])
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->text == NULL || utf8 == NULL)
     {
         return;
@@ -1652,17 +1652,17 @@ static float host_line_layout_width(void* host, void* layout)
     {
         return 0.0f;
     }
-    return render_text_line_layout_width((const struct text_line_layout*)layout);
+    return render_text_line_layout_width((const struct text_line_layout_s*)layout);
 }
 
 static void host_remove_track(void* host, int index)
 {
-    app_remove_track((struct app_context*)host, index);
+    app_remove_track((struct app_context_s*)host, index);
 }
 
 static int host_is_fullscreen(void* host)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->window == NULL)
     {
         return 0;
@@ -1743,44 +1743,44 @@ static int host_get_plugin_data_dir(void* host, const char* plugin_name,
 
 /* ---------- 第一梯队辅助 ---------- */
 
-static int point_in_ext(const struct app_context* app, float x, float y, float w, float h)
+static int point_in_ext(const struct app_context_s* app, float x, float y, float w, float h)
 {
     return app->mouse_inside && app->mouse_x >= x && app->mouse_x <= x + w &&
            app->mouse_y >= y && app->mouse_y <= y + h;
 }
 
-static int mouse_pressed_ext(const struct app_context* app)
+static int mouse_pressed_ext(const struct app_context_s* app)
 {
     /* 帧内边沿：主循环每帧计算 mouse_pressed 后才回调插件，
        不能再从 mouse_left/prev 现算——prev 在回调前已更新，结果恒为 false */
     return app->mouse_pressed;
 }
 
-static int mouse_released_ext(const struct app_context* app)
+static int mouse_released_ext(const struct app_context_s* app)
 {
     return app->mouse_released;
 }
 
-static double app_now_seconds(const struct app_context* app)
+static double app_now_seconds(const struct app_context_s* app)
 {
     return app->cached_position;
 }
 
-static void api_draw_rounded_rect(struct app_context* app, float x, float y,
+static void api_draw_rounded_rect(struct app_context_s* app, float x, float y,
                                   float w, float h, float r, const float rgba[4])
 {
     SDL_FColor c = { rgba[0], rgba[1], rgba[2], rgba[3] };
     render_gpu_draw_rounded_rect(app->renderer, x, y, w, h, r, c);
 }
 
-static void api_draw_rect_outline(struct app_context* app, float x, float y,
+static void api_draw_rect_outline(struct app_context_s* app, float x, float y,
                                   float w, float h, float t, const float rgba[4])
 {
     SDL_FColor c = { rgba[0], rgba[1], rgba[2], rgba[3] };
     render_gpu_draw_rect_outline(app->renderer, x, y, w, h, t, c);
 }
 
-static void api_draw_rounded_rect_outline(struct app_context* app, float x, float y,
+static void api_draw_rounded_rect_outline(struct app_context_s* app, float x, float y,
                                           float w, float h, float radius, float thickness,
                                           const float rgba[4])
 {
@@ -1788,7 +1788,7 @@ static void api_draw_rounded_rect_outline(struct app_context* app, float x, floa
     render_gpu_draw_rounded_rect_outline(app->renderer, x, y, w, h, radius, thickness, c);
 }
 
-static void api_draw_text(struct app_context* app, float x, float y,
+static void api_draw_text(struct app_context_s* app, float x, float y,
                           const char* text, float size, const float rgba[4])
 {
     if (app->text == NULL || text == NULL)
@@ -1799,7 +1799,7 @@ static void api_draw_text(struct app_context* app, float x, float y,
     render_text_draw(app->text, app->renderer, x, y, text, size, c);
 }
 
-static void api_draw_quad(struct app_context* app, float x, float y,
+static void api_draw_quad(struct app_context_s* app, float x, float y,
                           float w, float h, const float rgba[4])
 {
     SDL_FColor c = { rgba[0], rgba[1], rgba[2], rgba[3] };
@@ -1808,7 +1808,7 @@ static void api_draw_quad(struct app_context* app, float x, float y,
 
 static void host_draw_album_art_ex(void* host, float x, float y, float w, float h, int mode)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app->album_texture == NULL)
     {
         return;
@@ -1852,22 +1852,22 @@ static void host_draw_album_art_ex(void* host, float x, float y, float w, float 
 
 static void host_queue_move(void* host, int from, int to)
 {
-    app_queue_move((struct app_context*)host, from, to);
+    app_queue_move((struct app_context_s*)host, from, to);
 }
 
 static void host_queue_remove(void* host, int index)
 {
-    app_queue_remove((struct app_context*)host, index);
+    app_queue_remove((struct app_context_s*)host, index);
 }
 
 static void host_queue_shuffle(void* host)
 {
-    app_queue_shuffle((struct app_context*)host);
+    app_queue_shuffle((struct app_context_s*)host);
 }
 
 static void host_register_dsp(void* host, yia_dsp_fn fn, void* userdata)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     audio_player_set_dsp(app->player, fn, userdata);
 }
 
@@ -1884,7 +1884,7 @@ static int host_ui_menu(void* host, uint64_t id, float x, float y,
                         const char* const* items, int count)
 {
     (void)id;
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (items == NULL || count <= 0)
     {
         return -1;
@@ -1971,7 +1971,7 @@ static int host_ui_text_input(void* host, uint64_t id, float x, float y,
 {
     (void)buf_size;
     (void)focused;   /* 聚焦可见性改由宿主激活态决定（text_input_active && id 匹配） */
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     int hover = point_in_ext(app, x, y, w, h);
     if (hover)
     {
@@ -2044,7 +2044,7 @@ static int host_ui_text_input(void* host, uint64_t id, float x, float y,
 /* 文本输入（v12）：程序化聚焦，不依赖点击 */
 static int host_begin_text_input(void* host, char* buf, int cap)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app == NULL || buf == NULL || cap <= 1 || app->window == NULL)
     {
         return 0;
@@ -2059,7 +2059,7 @@ static int host_begin_text_input(void* host, char* buf, int cap)
 
 static void host_end_text_input(void* host)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app == NULL)
     {
         return;
@@ -2076,14 +2076,14 @@ static void host_end_text_input(void* host)
 
 static int host_is_text_input_active(void* host)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     return (app != NULL) ? app->text_input_active : 0;
 }
 
 /* SDK v13：插件请求退出（自绘关闭按钮） */
 static void host_request_quit(void* host)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app != NULL)
     {
         LOG_INFO("host: 插件请求退出");
@@ -2094,7 +2094,7 @@ static void host_request_quit(void* host)
 /* SDK v17：UI 图层 */
 static void host_set_layer(void* host, float z)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app != NULL && app->renderer != NULL)
     {
         render_gpu_set_layer(app->renderer, z);
@@ -2104,20 +2104,20 @@ static void host_set_layer(void* host, float z)
 /* SDK v17：UI 节点透明度/位移 */
 static void host_set_ui_alpha(void* host, float alpha)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app != NULL && app->renderer != NULL) render_gpu_set_ui_alpha(app->renderer, alpha);
 }
 
 static void host_set_ui_offset(void* host, float dx, float dy)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app != NULL && app->renderer != NULL) render_gpu_set_ui_offset(app->renderer, dx, dy);
 }
 
 /* SDK v17：UI 节点缩放 */
 static void host_set_ui_scale(void* host, float scale)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app != NULL && app->renderer != NULL) render_gpu_set_ui_scale(app->renderer, scale);
 }
 
@@ -2125,7 +2125,7 @@ static void host_set_ui_scale(void* host, float scale)
 static void host_set_starfield(void* host, float density, float twinkle,
                                float speed, float brightness, float meteor, float nebula)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app == NULL)
     {
         return;
@@ -2150,7 +2150,7 @@ static void host_set_starfield(void* host, float density, float twinkle,
 /* SDK v15：桌面歌词样式实时调整 */
 static void host_set_desktop_lyrics_style(void* host, float font_size, float opacity)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app == NULL)
     {
         return;
@@ -2167,7 +2167,7 @@ static void host_set_desktop_lyrics_style(void* host, float font_size, float opa
 
 static int host_get_desktop_lyrics_style(void* host, float* out_font_size, float* out_opacity)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app == NULL)
     {
         return 0;
@@ -2191,7 +2191,7 @@ static const float* host_get_theme_color_at(void* host, int theme_index, int slo
 
 static int host_get_starfield(void* host, float out_values[6])
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app == NULL || out_values == NULL)
     {
         return 0;
@@ -2209,7 +2209,7 @@ static int host_get_starfield(void* host, float out_values[6])
 
 static int host_register_visual_style(void* host, const char* name)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app == NULL || name == NULL || name[0] == '\0')
     {
         return -1;
@@ -2236,13 +2236,13 @@ static int host_register_visual_style(void* host, const char* name)
 
 static int host_get_visual_style_count(void* host)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     return (app != NULL) ? app->plugin_style_count : 0;
 }
 
 static const char* host_get_visual_style_name(void* host, int index)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app == NULL || index < 0 || index >= app->plugin_style_count)
     {
         return NULL;
@@ -2250,9 +2250,9 @@ static const char* host_get_visual_style_name(void* host, int index)
     return app->plugin_styles[index].name;
 }
 
-static int host_get_play_history(void* host, yia_play_entry* out, int max)
+static int host_get_play_history(void* host, yia_play_entry_t* out, int max)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app == NULL || out == NULL || max <= 0 || app->history_count == 0)
     {
         return 0;
@@ -2272,7 +2272,7 @@ static int host_get_play_history(void* host, yia_play_entry* out, int max)
 static int host_get_audio_format(void* host, int* out_bit_rate, int* out_sample_rate,
                                  int* out_channels, const char** out_codec)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app == NULL || app->player == NULL)
     {
         return 0;
@@ -2283,27 +2283,27 @@ static int host_get_audio_format(void* host, int* out_bit_rate, int* out_sample_
 
 static int host_eq_save_preset(void* host, const char* name)
 {
-    return app_eq_preset_save((struct app_context*)host, name);
+    return app_eq_preset_save((struct app_context_s*)host, name);
 }
 
 static int host_eq_load_preset(void* host, const char* name)
 {
-    return app_eq_preset_load((struct app_context*)host, name);
+    return app_eq_preset_load((struct app_context_s*)host, name);
 }
 
 static int host_eq_preset_count(void* host)
 {
-    return app_eq_preset_count((struct app_context*)host);
+    return app_eq_preset_count((struct app_context_s*)host);
 }
 
 static const char* host_eq_preset_name(void* host, int index)
 {
-    return app_eq_preset_name((struct app_context*)host, index);
+    return app_eq_preset_name((struct app_context_s*)host, index);
 }
 
 static int host_register_hotkey(void* host, int key, int mod, int cmd_id)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app == NULL || key == 0)
     {
         return 0;
@@ -2348,12 +2348,12 @@ static int host_get_theme(void* host)
 
 static void host_set_theme(void* host, int index)
 {
-    app_set_theme((struct app_context*)host, index);
+    app_set_theme((struct app_context_s*)host, index);
 }
 
-static void host_get_ui_metrics(void* host, yia_ui_metrics* out)
+static void host_get_ui_metrics(void* host, yia_ui_metrics_t* out)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app == NULL || out == NULL)
     {
         return;
@@ -2405,7 +2405,7 @@ static void host_get_ui_metrics(void* host, yia_ui_metrics* out)
 
 static void host_set_window_size(void* host, int width, int height)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app == NULL || app->window == NULL)
     {
         return;
@@ -2417,7 +2417,7 @@ static void host_set_window_size(void* host, int width, int height)
 
 static void host_toggle_fullscreen(void* host)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app != NULL)
     {
         window_frame_toggle_fullscreen(app);
@@ -2426,23 +2426,23 @@ static void host_toggle_fullscreen(void* host)
 
 static void host_minimize_window(void* host)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app != NULL && app->window != NULL)
     {
         SDL_MinimizeWindow(app->window);
     }
 }
 
-static int host_get_track_info_at(void* host, int index, yia_track_info* out)
+static int host_get_track_info_at(void* host, int index, yia_track_info_t* out)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (app == NULL || out == NULL || index < 0 || index >= app->playlist_count)
     {
         return 0;
     }
 
     const char* path = app->playlist[index];
-    struct track_meta_view meta;
+    struct track_meta_view_s meta;
     if (path == NULL || !track_meta_get(path, &meta))
     {
         return 0;
@@ -2460,12 +2460,12 @@ static int host_get_track_info_at(void* host, int index, yia_track_info* out)
 
 static int host_get_favorite_count(void* host)
 {
-    return ((struct app_context*)host)->favorites_count;
+    return ((struct app_context_s*)host)->favorites_count;
 }
 
 static const char* host_get_favorite_path(void* host, int index)
 {
-    struct app_context* app = (struct app_context*)host;
+    struct app_context_s* app = (struct app_context_s*)host;
     if (index < 0 || index >= app->favorites_count)
     {
         return NULL;
@@ -2473,9 +2473,9 @@ static const char* host_get_favorite_path(void* host, int index)
     return app->favorites[index];
 }
 
-static yia_host_api build_host_api(void)
+static yia_host_api_t build_host_api(void)
 {
-    yia_host_api api;
+    yia_host_api_t api;
     SDL_zero(api);
     api.size = (uint32_t)sizeof(api);
     api.api_version = YIA_PLUGIN_API_VERSION;
@@ -2658,7 +2658,7 @@ static yia_host_api build_host_api(void)
 /* ---------- 加载 ---------- */
 
 /* 按 priority 升序插入（稳定） */
-static void insert_sorted(struct loaded_plugin* plugin)
+static void insert_sorted(struct loaded_plugin_s* plugin)
 {
     int i = g_plugins.count - 1;
     while (i >= 0 && g_plugins.items[i].desc->priority > plugin->desc->priority)
@@ -2670,9 +2670,9 @@ static void insert_sorted(struct loaded_plugin* plugin)
     g_plugins.count++;
 }
 
-static void try_load_plugin(struct app_context* app, const char* full_path, const char* file_name)
+static void try_load_plugin(struct app_context_s* app, const char* full_path, const char* file_name)
 {
-    struct loaded_plugin plugin;
+    struct loaded_plugin_s plugin;
     SDL_zero(plugin);
     SDL_strlcpy(plugin.file_name, file_name, sizeof(plugin.file_name));
     plugin.enabled = 1;
@@ -2701,10 +2701,10 @@ static void try_load_plugin(struct app_context* app, const char* full_path, cons
     uint32_t negotiated = 0;
     for (uint32_t version = YIA_PLUGIN_API_VERSION; version >= 1; version--)
     {
-        const yia_plugin_desc* candidate = query(version);
+        const yia_plugin_desc_t* candidate = query(version);
         if (candidate != NULL && candidate->api_version == version)
         {
-            plugin.desc = (yia_plugin_desc*)candidate;
+            plugin.desc = (yia_plugin_desc_t*)candidate;
             negotiated = version;
             break;
         }
@@ -2747,7 +2747,7 @@ static void try_load_plugin(struct app_context* app, const char* full_path, cons
     void* volatile userdata = NULL;
     YIA_SAFE_BEGIN(plugin, "create")
     {
-        userdata = plugin.desc->create(&g_plugins.host_api, app, (uint32_t)sizeof(yia_host_api));
+        userdata = plugin.desc->create(&g_plugins.host_api, app, (uint32_t)sizeof(yia_host_api_t));
     }
     YIA_SAFE_END(&plugin, "create")
     plugin.userdata = userdata;
@@ -2774,7 +2774,7 @@ int plugins_loaded(void)
     return g_plugins.count > 0;
 }
 
-int plugins_init(struct app_context* app)
+int plugins_init(struct app_context_s* app)
 {
     SDL_zero(g_plugins);
     g_plugins.app = app;
@@ -2910,7 +2910,7 @@ int plugins_init(struct app_context* app)
     return g_plugins.count;
 }
 
-void plugins_shutdown(struct app_context* app)
+void plugins_shutdown(struct app_context_s* app)
 {
     (void)app;
     plugin_cfg_free();
@@ -2924,7 +2924,7 @@ void plugins_shutdown(struct app_context* app)
     /* 按 priority 逆序销毁（后加载的先销毁） */
     for (int i = g_plugins.count - 1; i >= 0; i--)
     {
-        struct loaded_plugin* plugin = &g_plugins.items[i];
+        struct loaded_plugin_s* plugin = &g_plugins.items[i];
         if (plugin->desc != NULL && plugin->desc->destroy != NULL && plugin->userdata != NULL)
         {
 #ifdef _MSC_VER
@@ -2949,12 +2949,12 @@ void plugins_shutdown(struct app_context* app)
 
 /* ---------- 回调分发 ---------- */
 
-void plugins_notify(struct app_context* app, int event, const void* data)
+void plugins_notify(struct app_context_s* app, int event, const void* data)
 {
     (void)app;
     for (int i = 0; i < g_plugins.count; i++)
     {
-        struct loaded_plugin* plugin = &g_plugins.items[i];
+        struct loaded_plugin_s* plugin = &g_plugins.items[i];
         if (!plugin->enabled || plugin->desc->cbs.on_event == NULL)
         {
             continue;
@@ -2967,12 +2967,12 @@ void plugins_notify(struct app_context* app, int event, const void* data)
     }
 }
 
-void plugins_notify_metadata(struct app_context* app, const yia_track_info* info)
+void plugins_notify_metadata(struct app_context_s* app, const yia_track_info_t* info)
 {
     (void)app;
     for (int i = 0; i < g_plugins.count; i++)
     {
-        struct loaded_plugin* plugin = &g_plugins.items[i];
+        struct loaded_plugin_s* plugin = &g_plugins.items[i];
         if (!plugin->enabled || plugin->desc->cbs.on_metadata == NULL)
         {
             continue;
@@ -2986,13 +2986,13 @@ void plugins_notify_metadata(struct app_context* app, const yia_track_info* info
 }
 
 /* v3：每帧频谱广播（bars/peaks 归宿主所有，仅本次回调有效） */
-void plugins_notify_spectrum(struct app_context* app, const float* bars, int bar_count,
+void plugins_notify_spectrum(struct app_context_s* app, const float* bars, int bar_count,
                              const float* peaks, float energy)
 {
     (void)app;
     for (int i = 0; i < g_plugins.count; i++)
     {
-        struct loaded_plugin* plugin = &g_plugins.items[i];
+        struct loaded_plugin_s* plugin = &g_plugins.items[i];
         if (!plugin->enabled || plugin->desc->cbs.on_spectrum == NULL)
         {
             continue;
@@ -3005,12 +3005,12 @@ void plugins_notify_spectrum(struct app_context* app, const float* bars, int bar
     }
 }
 
-int plugins_handle_key(struct app_context* app, int key, int scancode, int mod, int repeat)
+int plugins_handle_key(struct app_context_s* app, int key, int scancode, int mod, int repeat)
 {
     (void)app;
     for (int i = 0; i < g_plugins.count; i++)
     {
-        struct loaded_plugin* plugin = &g_plugins.items[i];
+        struct loaded_plugin_s* plugin = &g_plugins.items[i];
         if (!plugin->enabled || plugin->desc->cbs.on_key == NULL)
         {
             continue;
@@ -3029,7 +3029,7 @@ int plugins_handle_key(struct app_context* app, int key, int scancode, int mod, 
     return 0;
 }
 
-void plugins_background(struct app_context* app, double time_seconds)
+void plugins_background(struct app_context_s* app, double time_seconds)
 {
     if (g_plugins.count == 0)
     {
@@ -3040,7 +3040,7 @@ void plugins_background(struct app_context* app, double time_seconds)
 
     for (int i = 0; i < g_plugins.count; i++)
     {
-        struct loaded_plugin* plugin = &g_plugins.items[i];
+        struct loaded_plugin_s* plugin = &g_plugins.items[i];
         if (!plugin->enabled || plugin->desc->cbs.on_background == NULL)
         {
             continue;
@@ -3054,7 +3054,7 @@ void plugins_background(struct app_context* app, double time_seconds)
     }
 }
 
-void plugins_frame(struct app_context* app, double time_seconds)
+void plugins_frame(struct app_context_s* app, double time_seconds)
 {
     if (g_plugins.count == 0)
     {
@@ -3070,7 +3070,7 @@ void plugins_frame(struct app_context* app, double time_seconds)
 
     for (int i = 0; i < g_plugins.count; i++)
     {
-        struct loaded_plugin* plugin = &g_plugins.items[i];
+        struct loaded_plugin_s* plugin = &g_plugins.items[i];
         if (!plugin->enabled || plugin->desc->cbs.on_draw == NULL)
         {
             continue;

@@ -23,7 +23,7 @@
  * 封面 draw_album_art_ex / line_layout 歌词布局 / 迷你频谱
  */
 
-static const yia_host_api* g_api = NULL;
+static const yia_host_api_t* g_api = NULL;
 static void* g_host = NULL;
 
 static const char* loop_name(int mode)
@@ -58,13 +58,13 @@ static void on_event(void* userdata, int event, const void* data)
     case YIA_EVENT_TRACK_START:
         if (data != NULL)
         {
-            const yia_track_info* track = (const yia_track_info*)data;
+            const yia_track_info_t* track = (const yia_track_info_t*)data;
             char message[320];
             snprintf(message, sizeof(message), "正在播放：%s", track->title);
             g_api->toast(g_host, message);
         }
         {
-            yia_play_entry history[8];
+            yia_play_entry_t history[8];
             int n = g_api->get_play_history(g_host, history, 8);
             int bit_rate = 0, sample_rate = 0, channels = 0;
             const char* codec = NULL;
@@ -83,7 +83,7 @@ static void on_event(void* userdata, int event, const void* data)
         const int* cmd = (const int*)data;
         if (cmd != NULL && *cmd == 1)
         {
-            yia_play_entry history[8];
+            yia_play_entry_t history[8];
             int n = g_api->get_play_history(g_host, history, 8);
             char message[512];
             if (n > 0)
@@ -136,7 +136,7 @@ static void on_event(void* userdata, int event, const void* data)
 }
 
 /* ---------- 元数据 ---------- */
-static void on_metadata(void* userdata, const yia_track_info* info)
+static void on_metadata(void* userdata, const yia_track_info_t* info)
 {
     (void)userdata;
     if (info == NULL)
@@ -416,9 +416,9 @@ static void on_draw(void* userdata, void* host, float window_w, float window_h, 
 }
 
 /* ---------- 生命周期 ---------- */
-static void* create(const yia_host_api* api, void* host, uint32_t host_api_size)
+static void* create(const yia_host_api_t* api, void* host, uint32_t host_api_size)
 {
-    if (host_api_size < (uint32_t)sizeof(yia_host_api))
+    if (host_api_size < (uint32_t)sizeof(yia_host_api_t))
     {
         return NULL;
     }
@@ -504,9 +504,9 @@ static void destroy(void* userdata)
     g_host = NULL;
 }
 
-YIA_PLUGIN_EXPORT const yia_plugin_desc* yia_plugin_query(uint32_t host_api_version)
+YIA_PLUGIN_EXPORT const yia_plugin_desc_t* yia_plugin_query(uint32_t host_api_version)
 {
-    static yia_plugin_desc desc;
+    static yia_plugin_desc_t desc;
 
     if (host_api_version != YIA_PLUGIN_API_VERSION)
     {

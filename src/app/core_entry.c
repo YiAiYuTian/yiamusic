@@ -44,7 +44,7 @@ YIA_CORE_API int yia_core_entry(int argc, char** argv)
         }
     }
 
-    struct app_context* app = app_create();
+    struct app_context_s* app = app_create();
     if (app == NULL)
     {
         LOG_ERROR("main: 创建应用上下文失败");

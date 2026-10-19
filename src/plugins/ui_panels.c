@@ -8,8 +8,8 @@
 
 /* ---------- 歌词面板 ---------- */
 
-void ui_panels_draw_lyrics(void* host, const yia_host_api* api,
-                           const ui_layout* layout, int open, int* sel)
+void ui_panels_draw_lyrics(void* host, const yia_host_api_t* api,
+                           const ui_layout_t* layout, int open, int* sel)
 {
     if (!open || layout == NULL || sel == NULL)
     {
@@ -137,7 +137,7 @@ void ui_panels_draw_lyrics(void* host, const yia_host_api* api,
     }
 }
 
-void ui_panels_draw_help(void* host, const yia_host_api* api, const ui_layout* layout, int open)
+void ui_panels_draw_help(void* host, const yia_host_api_t* api, const ui_layout_t* layout, int open)
 {
     static const char* const lines[] = {
         "help_play", "help_seek", "help_track", "help_volume", "help_mute",
@@ -258,7 +258,7 @@ void ui_panels_draw_help(void* host, const yia_host_api* api, const ui_layout* l
 
 /* 窗口按钮（右上角）：最小化 / 关闭；无边框窗口需要插件自绘入口 */
 
-static int mini_hit(void* host, const yia_host_api* api, float x, float y, float w, float h)
+static int mini_hit(void* host, const yia_host_api_t* api, float x, float y, float w, float h)
 {
     float mx = 0.0f;
     float my = 0.0f;
@@ -267,7 +267,7 @@ static int mini_hit(void* host, const yia_host_api* api, float x, float y, float
     return inside && mx >= x && mx <= x + w && my >= y && my <= y + h;
 }
 
-void ui_panels_draw_mini(void* host, const yia_host_api* api, ui_mini_action* action)
+void ui_panels_draw_mini(void* host, const yia_host_api_t* api, ui_mini_action_t* action)
 {
     if (action == NULL)
     {
@@ -286,7 +286,7 @@ void ui_panels_draw_mini(void* host, const yia_host_api* api, ui_mini_action* ac
         ms = 0.5f;
     }
 
-    yia_track_info track;
+    yia_track_info_t track;
     int has_track = api->get_track_info(host, &track);
 
     /* 封面 / 占位黑胶 */
@@ -447,7 +447,7 @@ void ui_panels_draw_mini(void* host, const yia_host_api* api, ui_mini_action* ac
     }
 }
 
-void ui_panels_draw_favorites(void* host, const yia_host_api* api, const ui_layout* layout, int* sel)
+void ui_panels_draw_favorites(void* host, const yia_host_api_t* api, const ui_layout_t* layout, int* sel)
 {
 
     int count = api->get_favorite_count(host);
@@ -544,7 +544,7 @@ void ui_panels_draw_favorites(void* host, const yia_host_api* api, const ui_layo
     }
 }
 
-void ui_panels_draw_eq(void* host, const yia_host_api* api, const ui_layout* layout,
+void ui_panels_draw_eq(void* host, const yia_host_api_t* api, const ui_layout_t* layout,
                        int* sel, const char* preset_name)
 {
 
@@ -656,7 +656,7 @@ void ui_panels_draw_eq(void* host, const yia_host_api* api, const ui_layout* lay
     }
 }
 
-void ui_panels_draw_info(void* host, const yia_host_api* api, const ui_layout* layout)
+void ui_panels_draw_info(void* host, const yia_host_api_t* api, const ui_layout_t* layout)
 {
 
     float s = layout->scale;
@@ -691,7 +691,7 @@ void ui_panels_draw_info(void* host, const yia_host_api* api, const ui_layout* l
     api->draw_text(host, x + 18.0f * s, y + 14.0f * s,
                    api->get_ui_text(host, "info_header"), 13.0f * s, header);
 
-    yia_track_info track;
+    yia_track_info_t track;
     int has_track = api->get_track_info(host, &track);
     if (!has_track)
     {
@@ -767,10 +767,10 @@ void ui_panels_draw_info(void* host, const yia_host_api* api, const ui_layout* l
     }
 }
 
-void ui_panels_draw_history(void* host, const yia_host_api* api, const ui_layout* layout, int* sel)
+void ui_panels_draw_history(void* host, const yia_host_api_t* api, const ui_layout_t* layout, int* sel)
 {
 
-    yia_play_entry entries[8];
+    yia_play_entry_t entries[8];
     int count = api->get_play_history(host, entries, 8);
     float s = layout->scale;
     float w = 470.0f * s;

@@ -1,4 +1,4 @@
-#include "app/track_meta.h"
+﻿#include "app/track_meta.h"
 
 #include "audio/audio_decoder.h"
 #include "utils/memory.h"
@@ -9,7 +9,7 @@
 #define YIA_TRACK_META_BUCKETS 256
 #define YIA_TRACK_META_NAME_MAX 512
 
-struct track_meta_entry
+struct track_meta_entry_s
 {
     char* path;
     char* title;
@@ -17,10 +17,10 @@ struct track_meta_entry
     char* album;
     double duration;
     int loaded;
-    struct track_meta_entry* next;
+    struct track_meta_entry_s* next;
 };
 
-static struct track_meta_entry* g_buckets[YIA_TRACK_META_BUCKETS];
+static struct track_meta_entry_s* g_buckets[YIA_TRACK_META_BUCKETS];
 static int g_count;
 
 static unsigned int path_hash(const char* path)
@@ -40,9 +40,9 @@ void track_meta_init(void)
     g_count = 0;
 }
 
-static struct track_meta_entry* find_entry(const char* path)
+static struct track_meta_entry_s* find_entry(const char* path)
 {
-    struct track_meta_entry* entry = g_buckets[path_hash(path)];
+    struct track_meta_entry_s* entry = g_buckets[path_hash(path)];
     while (entry != NULL)
     {
         if (SDL_strcmp(entry->path, path) == 0)
@@ -54,7 +54,7 @@ static struct track_meta_entry* find_entry(const char* path)
     return NULL;
 }
 
-static void load_entry(struct track_meta_entry* entry)
+static void load_entry(struct track_meta_entry_s* entry)
 {
     char base[YIA_TRACK_META_NAME_MAX];
     utils_basename_no_ext(entry->path, base, (int)sizeof(base));
@@ -67,7 +67,7 @@ static void load_entry(struct track_meta_entry* entry)
         return;   /* 不因列表绘制去连接网络 */
     }
 
-    struct audio_decoder* decoder = NULL;
+    struct audio_decoder_s* decoder = NULL;
     if (audio_decoder_open(&decoder, entry->path) != 0)
     {
         return;
@@ -95,17 +95,17 @@ static void load_entry(struct track_meta_entry* entry)
     audio_decoder_close(&decoder);
 }
 
-int track_meta_get(const char* path, struct track_meta_view* out)
+int track_meta_get(const char* path, struct track_meta_view_s* out)
 {
     if (path == NULL || out == NULL)
     {
         return 0;
     }
 
-    struct track_meta_entry* entry = find_entry(path);
+    struct track_meta_entry_s* entry = find_entry(path);
     if (entry == NULL)
     {
-        entry = (struct track_meta_entry*)yia_calloc(1, sizeof(*entry));
+        entry = (struct track_meta_entry_s*)yia_calloc(1, sizeof(*entry));
         if (entry == NULL)
         {
             return 0;
@@ -136,19 +136,15 @@ int track_meta_get(const char* path, struct track_meta_view* out)
     return 1;
 }
 
-int track_meta_count(void)
-{
-    return g_count;
-}
 
 void track_meta_shutdown(void)
 {
     for (int i = 0; i < YIA_TRACK_META_BUCKETS; i++)
     {
-        struct track_meta_entry* entry = g_buckets[i];
+        struct track_meta_entry_s* entry = g_buckets[i];
         while (entry != NULL)
         {
-            struct track_meta_entry* next = entry->next;
+            struct track_meta_entry_s* next = entry->next;
             yia_free(entry->path);
             yia_free(entry->title);
             yia_free(entry->artist);

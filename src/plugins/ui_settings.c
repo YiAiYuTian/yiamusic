@@ -4,7 +4,7 @@
 
 #include <stdio.h>
 #include <math.h>
-static const char* visual_style_label(void* host, const yia_host_api* api, int style)
+static const char* visual_style_label(void* host, const yia_host_api_t* api, int style)
 {
     static const char* const builtin_keys[4] = {
         "style_bars", "style_comet", "style_wave", "style_ring"
@@ -24,7 +24,7 @@ static const char* visual_style_label(void* host, const yia_host_api* api, int s
     }
     return "-";
 }
-static void draw_settings_row(const yia_host_api* api, void* host, const ui_layout* layout,
+static void draw_settings_row(const yia_host_api_t* api, void* host, const ui_layout_t* layout,
                               float x, float y, float w, const char* label,
                               const char* value, float s)
 {
@@ -43,7 +43,7 @@ static void draw_settings_row(const yia_host_api* api, void* host, const ui_layo
 }
 
 /* F3：设置面板（外观 / 播放 / 音频；只读展示，快捷键仍可操作） */
-void ui_settings_draw(void* host, const yia_host_api* api, const ui_layout* layout,
+void ui_settings_draw(void* host, const yia_host_api_t* api, const ui_layout_t* layout,
                       int* tab, const char* loop_label, double now)
 {
     float s = layout->scale;
@@ -257,7 +257,7 @@ void ui_settings_draw(void* host, const yia_host_api* api, const ui_layout* layo
                           api->get_ui_text(host, "settings_fullscreen"), value, s);
         row_y += row_h;
 
-        yia_ui_metrics metrics;
+        yia_ui_metrics_t metrics;
         api->get_ui_metrics(host, &metrics);
         snprintf(value, sizeof(value), "%.2fx", (double)metrics.scale);
         draw_settings_row(api, host, layout, row_x, row_y, row_w,
@@ -359,7 +359,7 @@ void ui_settings_draw(void* host, const yia_host_api* api, const ui_layout* layo
                           api->get_ui_text(host, "settings_favorites"), value, s);
         row_y += row_h;
 
-        yia_play_entry history[16];
+        yia_play_entry_t history[16];
         int history_count = api->get_play_history(host, history, 16);
         snprintf(value, sizeof(value), "%d", history_count);
         draw_settings_row(api, host, layout, row_x, row_y, row_w,
@@ -404,7 +404,7 @@ void ui_settings_draw(void* host, const yia_host_api* api, const ui_layout* layo
         int channels = 0;
         const char* codec = NULL;
         api->get_audio_format(host, &bit_rate, &sample_rate, &channels, &codec);
-        yia_track_info track;
+        yia_track_info_t track;
         int has_track = api->get_track_info(host, &track);
 
         snprintf(value, sizeof(value), "%s", codec != NULL ? codec : "-");

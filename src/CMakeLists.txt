@@ -1,10 +1,54 @@
-# yiamusic core library, launcher and built-in UI plugin
+# yiamusic core modules and the final yiacore DLL facade
 
+# Common module settings: internal code is hidden; only YIA_*_API symbols escape.
+function(yia_module target)
+    target_include_directories(${target} PRIVATE
+        "${PROJECT_SOURCE_DIR}/src"
+        "${PROJECT_SOURCE_DIR}/sdk"
+        "${YIA_GEN_INCLUDE}")
+    set_target_properties(${target} PROPERTIES
+        POSITION_INDEPENDENT_CODE ON
+        C_VISIBILITY_PRESET hidden)
+endfunction()
 
-# ============================================================
-# 核心库
-# ============================================================
-add_library(yiacore SHARED
+# ------------------------------------------------------------
+# Static modules (implementation, never shipped as DLLs)
+# ------------------------------------------------------------
+add_library(yia_utils STATIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/utils/utils.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/utils/logger.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/utils/memory.c)
+yia_module(yia_utils)
+target_compile_definitions(yia_utils PRIVATE YIA_LOGGER_BUILD)
+target_link_libraries(yia_utils PRIVATE ${YIA_SDL3})
+
+add_library(yia_config STATIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/config/config.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/config/settings.c)
+yia_module(yia_config)
+target_link_libraries(yia_config PRIVATE yia_utils ${YIA_SDL3})
+
+add_library(yia_audio STATIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/audio/audio_decoder.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/audio/audio_player.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/audio/audio_eq.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/audio/audio_fft.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/audio/lyrics.c)
+yia_module(yia_audio)
+target_link_libraries(yia_audio PRIVATE
+    yia_utils ${YIA_SDL3}
+    ${YIA_AVFORMAT} ${YIA_AVCODEC} ${YIA_SWRESAMPLE} ${YIA_SWSCALE} ${YIA_AVUTIL}
+    ${YIA_PLATFORM_LIBS})
+
+add_library(yia_render STATIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/render/render_gpu.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/render/render_text.c)
+yia_module(yia_render)
+target_link_libraries(yia_render PRIVATE
+    yia_utils ${YIA_SDL3} ${YIA_SDL3_TTF} ${YIA_FREETYPE}
+    ${YIA_PLATFORM_LIBS})
+
+add_library(yia_app STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/app/app.c
     ${CMAKE_CURRENT_SOURCE_DIR}/app/plugins.c
     ${CMAKE_CURRENT_SOURCE_DIR}/app/window_frame.c
@@ -14,44 +58,37 @@ add_library(yiacore SHARED
     ${CMAKE_CURRENT_SOURCE_DIR}/app/app_state.c
     ${CMAKE_CURRENT_SOURCE_DIR}/app/single_instance.c
     ${CMAKE_CURRENT_SOURCE_DIR}/app/crash_handler.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/app/desktop_lyrics.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/app/core_entry.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/audio/audio_decoder.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/audio/audio_player.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/audio/audio_eq.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/audio/audio_fft.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/audio/lyrics.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/render/render_gpu.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/render/render_text.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/utils/utils.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/utils/logger.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/utils/memory.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/config/config.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/config/settings.c
-)
+    ${CMAKE_CURRENT_SOURCE_DIR}/app/desktop_lyrics.c)
+yia_module(yia_app)
+target_link_libraries(yia_app PRIVATE
+    yia_utils yia_config yia_audio yia_render
+    ${YIA_SDL3} ${YIA_SDL3_TTF}
+    ${YIA_AVFORMAT} ${YIA_AVCODEC} ${YIA_SWRESAMPLE} ${YIA_SWSCALE} ${YIA_AVUTIL}
+    ${YIA_FREETYPE} ${YIA_PLATFORM_LIBS})
 
+# ------------------------------------------------------------
+# Facade: only the public entry point is compiled into yiacore itself.
+# Logger/memory exports come from yia_utils with YIA_LOGGER_BUILD.
+# ------------------------------------------------------------
+add_library(yiacore SHARED
+    ${CMAKE_CURRENT_SOURCE_DIR}/app/core_entry.c)
 target_include_directories(yiacore PRIVATE
     "${PROJECT_SOURCE_DIR}/src"
     "${PROJECT_SOURCE_DIR}/sdk"
     "${YIA_GEN_INCLUDE}")
 target_compile_definitions(yiacore PRIVATE YIA_LOGGER_BUILD)
-if(YIA_DBUS_FOUND)
-    target_compile_definitions(yiacore PRIVATE YIA_HAVE_DBUS=1)
-endif()
+target_compile_definitions(yiacore PRIVATE YIA_CORE_BUILD)
+set_target_properties(yiacore PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+    C_VISIBILITY_PRESET hidden)
 add_dependencies(yiacore gen_shaders)
-
 target_link_libraries(yiacore PRIVATE
-    ${YIA_SDL3}
-    ${YIA_AVFORMAT}
-    ${YIA_AVCODEC}
-    ${YIA_SWRESAMPLE}
-    ${YIA_SWSCALE}
-    ${YIA_AVUTIL}
-    ${YIA_SDL3_TTF}
-    ${YIA_FREETYPE}
+    yia_app yia_utils yia_config yia_audio yia_render
+    ${YIA_SDL3} ${YIA_SDL3_TTF} ${YIA_FREETYPE}
+    ${YIA_AVFORMAT} ${YIA_AVCODEC} ${YIA_SWRESAMPLE} ${YIA_SWSCALE} ${YIA_AVUTIL}
     ${YIA_PLATFORM_LIBS})
 
-# 薄启动器：加载 yiacore 并调用 yia_core_entry
+# Thin launcher
 set(YIA_APP_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/main.c)
 if(WIN32)
     list(APPEND YIA_APP_SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/yiamusic.rc)
@@ -66,16 +103,9 @@ else()
     set_target_properties(yiamusic PROPERTIES INSTALL_RPATH "$ORIGIN")
 endif()
 
-# 运行期插件目录布局差异：Windows 为 plugins/*.dll，Linux 为 plugins/*.so
-if(WIN32)
-    set(YIA_PLUGIN_OUTPUT_DIR "$<TARGET_FILE_DIR:yiamusic>/plugins")
-else()
-    set(YIA_PLUGIN_OUTPUT_DIR "$<TARGET_FILE_DIR:yiamusic>/plugins")
-endif()
+set(YIA_PLUGIN_OUTPUT_DIR "$<TARGET_FILE_DIR:yiamusic>/plugins")
 
-# ============================================================
-# Windows 运行时 DLL 部署
-# ============================================================
+# Windows runtime DLL deployment
 if(WIN32)
     set(YIA_DEP_DLLS_RELEASE
         "${YIA_BIN}/z.dll" "${YIA_BIN}/bz2.dll" "${YIA_BIN}/libpng16.dll"
@@ -101,9 +131,7 @@ if(WIN32)
         COMMAND_EXPAND_LISTS)
 endif()
 
-# ============================================================
-# 内置 UI 插件
-# ============================================================
+# Built-in UI plugin
 add_library(builtin_ui SHARED
     ${CMAKE_CURRENT_SOURCE_DIR}/plugins/builtin_ui.c
     ${CMAKE_CURRENT_SOURCE_DIR}/plugins/ui_theme.c
@@ -127,4 +155,3 @@ add_custom_command(TARGET builtin_ui POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${YIA_PLUGIN_OUTPUT_DIR}"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
         "$<TARGET_FILE:builtin_ui>" "${YIA_PLUGIN_OUTPUT_DIR}")
-

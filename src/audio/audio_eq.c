@@ -8,7 +8,7 @@
 #define YIA_PI 3.14159265358979323846
 
 /* 每段 peaking 滤波器的双通道状态（交织立体声：L/R 各一套） */
-struct eq_band
+struct eq_band_s
 {
     float b0, b1, b2;
     float a1, a2;
@@ -19,13 +19,13 @@ struct eq_band
     int active;                 /* 0 = 直通段（增益 ≈ 0），跳过以省算力 */
 };
 
-struct audio_eq
+struct audio_eq_s
 {
     int sample_rate;
     float preamp;
     float preamp_db;
     float gain_db[YIA_EQ_BAND_COUNT];
-    struct eq_band bands[YIA_EQ_BAND_COUNT];
+    struct eq_band_s bands[YIA_EQ_BAND_COUNT];
     SDL_AtomicInt enabled;
 };
 
@@ -37,7 +37,7 @@ static const float band_freqs[YIA_EQ_BAND_COUNT] =
 };
 
 /* 重算全部系数与增益（create / set_gain 共用；调用方保证与 process 互斥） */
-static void eq_recompute(struct audio_eq* eq, int sample_rate,
+static void eq_recompute(struct audio_eq_s* eq, int sample_rate,
                          const float gain_db[YIA_EQ_BAND_COUNT], float preamp_db)
 {
     eq->sample_rate = sample_rate;
@@ -47,7 +47,7 @@ static void eq_recompute(struct audio_eq* eq, int sample_rate,
     const float q = 1.0f;
     for (int i = 0; i < YIA_EQ_BAND_COUNT; i++)
     {
-        struct eq_band* band = &eq->bands[i];
+        struct eq_band_s* band = &eq->bands[i];
         float gain = gain_db != NULL ? SDL_clamp(gain_db[i], -12.0f, 12.0f) : 0.0f;
         eq->gain_db[i] = gain;
 
@@ -79,9 +79,9 @@ static void eq_recompute(struct audio_eq* eq, int sample_rate,
     }
 }
 
-struct audio_eq* audio_eq_create(int sample_rate, const float gain_db[YIA_EQ_BAND_COUNT], float preamp_db)
+struct audio_eq_s* audio_eq_create(int sample_rate, const float gain_db[YIA_EQ_BAND_COUNT], float preamp_db)
 {
-    struct audio_eq* eq = (struct audio_eq*)yia_calloc(1, sizeof(struct audio_eq));
+    struct audio_eq_s* eq = (struct audio_eq_s*)yia_calloc(1, sizeof(struct audio_eq_s));
     if (eq == NULL)
     {
         return NULL;
@@ -92,12 +92,12 @@ struct audio_eq* audio_eq_create(int sample_rate, const float gain_db[YIA_EQ_BAN
     return eq;
 }
 
-void audio_eq_destroy(struct audio_eq* eq)
+void audio_eq_destroy(struct audio_eq_s* eq)
 {
     yia_free(eq);
 }
 
-void audio_eq_process(struct audio_eq* eq, float* frames, int frame_count)
+void audio_eq_process(struct audio_eq_s* eq, float* frames, int frame_count)
 {
     if (eq == NULL || frames == NULL || frame_count <= 0)
     {
@@ -116,7 +116,7 @@ void audio_eq_process(struct audio_eq* eq, float* frames, int frame_count)
 
         for (int b = 0; b < YIA_EQ_BAND_COUNT; b++)
         {
-            struct eq_band* band = &eq->bands[b];
+            struct eq_band_s* band = &eq->bands[b];
             if (!band->active)
             {
                 continue;
@@ -146,7 +146,7 @@ void audio_eq_process(struct audio_eq* eq, float* frames, int frame_count)
     }
 }
 
-void audio_eq_reset(struct audio_eq* eq)
+void audio_eq_reset(struct audio_eq_s* eq)
 {
     if (eq == NULL)
     {
@@ -154,13 +154,13 @@ void audio_eq_reset(struct audio_eq* eq)
     }
     for (int i = 0; i < YIA_EQ_BAND_COUNT; i++)
     {
-        struct eq_band* band = &eq->bands[i];
+        struct eq_band_s* band = &eq->bands[i];
         band->x1l = band->x2l = band->y1l = band->y2l = 0.0f;
         band->x1r = band->x2r = band->y1r = band->y2r = 0.0f;
     }
 }
 
-void audio_eq_set_enabled(struct audio_eq* eq, int enabled)
+void audio_eq_set_enabled(struct audio_eq_s* eq, int enabled)
 {
     if (eq != NULL)
     {
@@ -168,7 +168,7 @@ void audio_eq_set_enabled(struct audio_eq* eq, int enabled)
     }
 }
 
-void audio_eq_set_gain(struct audio_eq* eq, const float gain_db[YIA_EQ_BAND_COUNT], float preamp_db)
+void audio_eq_set_gain(struct audio_eq_s* eq, const float gain_db[YIA_EQ_BAND_COUNT], float preamp_db)
 {
     if (eq == NULL)
     {
@@ -178,7 +178,7 @@ void audio_eq_set_gain(struct audio_eq* eq, const float gain_db[YIA_EQ_BAND_COUN
     audio_eq_reset(eq);   /* 系数突变后清延迟线，避免瞬态/爆音 */
 }
 
-void audio_eq_get_gain(const struct audio_eq* eq, float out_gain[YIA_EQ_BAND_COUNT], float* out_preamp)
+void audio_eq_get_gain(const struct audio_eq_s* eq, float out_gain[YIA_EQ_BAND_COUNT], float* out_preamp)
 {
     if (eq == NULL || out_gain == NULL)
     {

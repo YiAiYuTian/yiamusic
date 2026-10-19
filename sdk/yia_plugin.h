@@ -8,10 +8,10 @@
  *
  *   #include "yia_plugin.h"
  *
- *   static const yia_host_api* api = NULL;
+ *   static const yia_host_api_t* api = NULL;
  *   static void* host = NULL;
  *
- *   static void* create(const yia_host_api* a, void* h, uint32_t sz)
+ *   static void* create(const yia_host_api_t* a, void* h, uint32_t sz)
  *   {
  *       api = a;  host = h;
  *       return (void*)1;              // 返回非 NULL 即加载成功
@@ -23,9 +23,9 @@
  *       api->draw_text(h, 10, 10, "Hello", 16, c);
  *   }
  *
- *   YIA_PLUGIN_EXPORT const yia_plugin_desc* yia_plugin_query(uint32_t v)
+ *   YIA_PLUGIN_EXPORT const yia_plugin_desc_t* yia_plugin_query(uint32_t v)
  *   {
- *       static yia_plugin_desc d;
+ *       static yia_plugin_desc_t d;
  *       d.api_version = YIA_PLUGIN_API_VERSION;
  *       d.name = "my_plugin";
  *       d.create = create;
@@ -61,7 +61,7 @@
 extern "C" {
 #endif
 
-#define YIA_PLUGIN_API_VERSION 17
+#define YIA_PLUGIN_API_VERSION 18
 #define YIA_PLUGIN_QUERY_SYMBOL "yia_plugin_query"
 
 #if defined(_WIN32)
@@ -83,12 +83,12 @@ enum
 {
     YIA_EVENT_STARTUP = 1,           /* data = NULL，全部模块就绪 */
     YIA_EVENT_SHUTDOWN = 2,          /* data = NULL，宿主退出前 */
-    YIA_EVENT_TRACK_START = 3,       /* data = const yia_track_info* */
-    YIA_EVENT_TRACK_END = 4,         /* data = const yia_track_info*，自然播完 */
+    YIA_EVENT_TRACK_START = 3,       /* data = const yia_track_info_t* */
+    YIA_EVENT_TRACK_END = 4,         /* data = const yia_track_info_t*，自然播完 */
     YIA_EVENT_STATE_CHANGED = 5,     /* data = const int*，YIA_STATE_* */
     YIA_EVENT_SEEK = 6,              /* data = const double*，目标秒 */
     YIA_EVENT_VOLUME = 7,            /* data = const float*，0..1 */
-    YIA_EVENT_DROP = 8,              /* data = const yia_drop_info*，拖入文件 */
+    YIA_EVENT_DROP = 8,              /* data = const yia_drop_info_t*，拖入文件 */
     YIA_EVENT_LYRICS_LINE = 9,       /* data = const int*，当前歌词行（-1 无） */
     YIA_EVENT_FAVORITE_CHANGED = 10, /* data = const int*（曲目索引） */
     YIA_EVENT_EQ_CHANGED = 11,       /* data = NULL，用 get_eq_gain 读取 */
@@ -123,7 +123,7 @@ enum
 typedef void (*yia_dsp_fn)(void* userdata, float* frames, int frame_count);
 
 /* ---------- 曲目信息 ---------- */
-typedef struct yia_track_info
+typedef struct yia_track_info_s
 {
     const char* path;    /* 文件完整路径（UTF-8） */
     const char* title;   /* 标题（元数据缺失时回退文件名） */
@@ -132,25 +132,25 @@ typedef struct yia_track_info
     double duration;     /* 时长秒；0 = 未知 */
     int index;           /* 当前列表序号（0 起） */
     int count;           /* 列表曲目总数 */
-} yia_track_info;
+} yia_track_info_t;
 
 /* ---------- 拖放信息 ---------- */
-typedef struct yia_drop_info
+typedef struct yia_drop_info_s
 {
     const char* const* paths;  /* UTF-8 路径数组 */
     int count;                 /* 路径条数 */
-} yia_drop_info;
+} yia_drop_info_t;
 
 /* ---------- 播放历史条目 ---------- */
-typedef struct yia_play_entry
+typedef struct yia_play_entry_s
 {
     const char* path;      /* 曲目路径（UTF-8，归宿主所有，仅本次调用有效） */
     double played_at;      /* 开始播放的单调秒 */
-} yia_play_entry;
+} yia_play_entry_t;
 
 /* ---------- UI 度量（v12；1280×800 基准，已按窗口缩放） ----------
  * 插件用它与内置界面对齐（安全区/进度条/行高/字号），不必再自己猜比例。 */
-typedef struct yia_ui_metrics
+typedef struct yia_ui_metrics_s
 {
     float scale;             /* 当前缩放（0.85..1.8） */
     float width, height;     /* 窗口逻辑尺寸 */
@@ -161,7 +161,7 @@ typedef struct yia_ui_metrics
     float title_size;        /* 曲目标题字号 */
     float info_size;         /* 次要信息字号 */
     float list_size;         /* 列表行字号 */
-} yia_ui_metrics;
+} yia_ui_metrics_t;
 
 /* ============================================================
  * 宿主 API（函数指针表，版本化向前兼容）
@@ -192,9 +192,9 @@ enum
     YIA_THEME_COLOR_COUNT
 };
 
-typedef struct yia_host_api
+typedef struct yia_host_api_s
 {
-    uint32_t size;          /* sizeof(yia_host_api)，向前兼容 */
+    uint32_t size;          /* sizeof(yia_host_api_t)，向前兼容 */
     uint32_t api_version;   /* YIA_PLUGIN_API_VERSION */
 
     /* ---- 播放控制 ---- */
@@ -246,7 +246,7 @@ typedef struct yia_host_api
     /* ---- 元数据与歌词 ---- */
 
     /* 获取当前曲目完整信息（标题/艺术家/专辑/时长/索引）；成功返回 1 */
-    int (*get_track_info)(void* host, yia_track_info* out);
+    int (*get_track_info)(void* host, yia_track_info_t* out);
     /* 当前曲目歌词行数；无歌词返回 0 */
     int (*get_lyrics_line_count)(void* host);
     /* 获取指定歌词行的时间戳（秒） */
@@ -560,7 +560,7 @@ typedef struct yia_host_api
 
     /* 播放历史：out 为插件数组（最多 max 条），最近播放在前；
        played_at 为单调秒（可跨曲目比较）。返回写入条数（0 = 无历史） */
-    int (*get_play_history)(void* host, yia_play_entry* out, int max);
+    int (*get_play_history)(void* host, yia_play_entry_t* out, int max);
 
     /* 当前曲目音频格式：写回码率 bps / 采样率 / 声道数 / codec 短名
        （如 "flac"、"mp3"）；无曲目返回 0 */
@@ -590,7 +590,7 @@ typedef struct yia_host_api
     int (*get_theme)(void* host);
     void (*set_theme)(void* host, int index);
     /* 读取 UI 度量；out 由调用方提供，函数内清零后填充 */
-    void (*get_ui_metrics)(void* host, yia_ui_metrics* out);
+    void (*get_ui_metrics)(void* host, yia_ui_metrics_t* out);
     /* 窗口控制：尺寸（会按 min/max 钳制）/ 全屏切换 / 最小化 */
     void (*set_window_size)(void* host, int width, int height);
     void (*toggle_fullscreen)(void* host);
@@ -598,7 +598,7 @@ typedef struct yia_host_api
 
     /* 按索引读取曲目元数据（标题/艺术家/专辑/时长）：
        首次调用惰性读标签并按路径缓存，之后命中缓存；越界/无曲目返回 0 */
-    int (*get_track_info_at)(void* host, int index, yia_track_info* out);
+    int (*get_track_info_at)(void* host, int index, yia_track_info_t* out);
     /* 收藏列表：数量 / 第 index 个收藏的路径（UTF-8，归宿主所有） */
     int (*get_favorite_count)(void* host);
     const char* (*get_favorite_path)(void* host, int index);
@@ -655,15 +655,15 @@ typedef struct yia_host_api
     void (*set_ui_alpha)(void* host, float alpha);
     void (*set_ui_offset)(void* host, float dx, float dy);
     void (*set_ui_scale)(void* host, float scale);
-} yia_host_api;
+} yia_host_api_t;
 
 /* ============================================================
- * 插件回调（yia_plugin_callbacks）
+ * 插件回调（yia_plugin_callbacks_t）
  * ============================================================
  * 全部可空（NULL = 不关心该事件）。宿主按 priority 升序依次调用。
  * 崩溃经 SEH 隔离：单个插件回调崩溃只禁用该插件，不影响宿主。
  */
-typedef struct yia_plugin_callbacks
+typedef struct yia_plugin_callbacks_s
 {
     /* 通用事件广播。
        event 为 YIA_EVENT_* 枚举值；data 指向的类型见枚举注释。
@@ -673,7 +673,7 @@ typedef struct yia_plugin_callbacks
     /* 曲目元数据就绪（手动切歌 / 无缝接歌自动切换后立即触发）。
        info 包含标题/艺术家/专辑/时长/索引/总数。
        注意：无缝接歌也会触发，此时旧曲仍在播放尾部 */
-    void (*on_metadata)(void* userdata, const yia_track_info* info);
+    void (*on_metadata)(void* userdata, const yia_track_info_t* info);
 
     /* 键盘事件。返回 1 = 拦截（宿主快捷键与后续插件不再处理）。
        key 为 SDL_Keycode（如 SDLK_SPACE = ' '），scancode 为 SDL_Scancode，
@@ -696,14 +696,14 @@ typedef struct yia_plugin_callbacks
        需要持续显示时应拷贝数据（或改用 get_spectrum_bars 查询） */
     void (*on_spectrum)(void* userdata, const float* bars, int bar_count,
                         const float* peaks, float energy);
-} yia_plugin_callbacks;
+} yia_plugin_callbacks_t;
 
 /* ============================================================
- * 插件描述（yia_plugin_desc）
+ * 插件描述（yia_plugin_desc_t）
  * ============================================================
  * yia_plugin_query() 返回此结构体的指针（指向 DLL 内静态存储）。
  */
-typedef struct yia_plugin_desc
+typedef struct yia_plugin_desc_s
 {
     uint32_t api_version;      /* 本插件编译时的 YIA_PLUGIN_API_VERSION（宿主按此协商） */
     const char* name;          /* 插件名（日志与错误报告用；也是配置前缀建议值） */
@@ -715,15 +715,15 @@ typedef struct yia_plugin_desc
     /* 创建实例（必需）。返回 NULL = 放弃加载该 DLL（记日志）。
        api = 宿主函数表（保存下来，后续所有调用通过它）；
        host = 宿主句柄（所有宿主函数的首参）；
-       host_api_size = sizeof(yia_host_api)，供向前兼容校验 */
-    void* (*create)(const yia_host_api* api, void* host, uint32_t host_api_size);
+       host_api_size = sizeof(yia_host_api_t)，供向前兼容校验 */
+    void* (*create)(const yia_host_api_t* api, void* host, uint32_t host_api_size);
 
     /* 销毁实例（可空）。宿主退出或插件被禁用时调用 */
     void (*destroy)(void* userdata);
 
     /* 回调集合 */
-    yia_plugin_callbacks cbs;
-} yia_plugin_desc;
+    yia_plugin_callbacks_t cbs;
+} yia_plugin_desc_t;
 
 /* ---------- 唯一必需导出 ----------
  * 宿主加载 DLL 后首先调用此函数，并从自身版本向下逐级重试（版本协商）。
@@ -731,7 +731,7 @@ typedef struct yia_plugin_desc
  * 返回的 desc 指针必须指向 DLL 内的静态存储（不可返回栈/堆分配）。
  * 插件应返回 NULL 表示不认该版本；返回 desc 时 desc.api_version 必须等于被询问的版本。
  * 只认编译时版本的旧插件无需修改：宿主会回退到它能接受的版本并按前缀兼容加载。 */
-typedef const yia_plugin_desc* (*yia_plugin_query_fn)(uint32_t host_api_version);
+typedef const yia_plugin_desc_t* (*yia_plugin_query_fn)(uint32_t host_api_version);
 
 #ifdef __cplusplus
 }

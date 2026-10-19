@@ -1,4 +1,4 @@
-#include "render/render_text.h"
+﻿#include "render/render_text.h"
 #include "utils/logger.h"
 #include "utils/memory.h"
 #include "render/render_gpu.h"
@@ -15,7 +15,7 @@
 #define YIA_GLYPH_TABLE_SIZE      16384 /* 2 的幂，开放寻址 */
 #define YIA_ATLAS_PADDING         2   /* 字形四周透明边，避免线性采样/旧页残留渗色 */
 
-struct glyph_entry
+struct glyph_entry_s
 {
     Uint32 codepoint;
     Uint32 size;
@@ -33,7 +33,7 @@ struct glyph_entry
 };
 
 /* 待上传的新字形（本帧批量上传一次） */
-struct pending_glyph
+struct pending_glyph_s
 {
     int atlas_page;
     int atlas_x;
@@ -45,7 +45,7 @@ struct pending_glyph
 
 #define YIA_MAX_FALLBACK_FONTS 8
 
-struct text_context
+struct text_context_s
 {
     SDL_GPUDevice* device;
     TTF_Font* font;
@@ -70,11 +70,11 @@ struct text_context
     float current_ascender;
     float current_descender;
 
-    struct glyph_entry glyphs[YIA_GLYPH_TABLE_SIZE];
+    struct glyph_entry_s glyphs[YIA_GLYPH_TABLE_SIZE];
     int glyph_count;
 
     /* 待上传队列 */
-    struct pending_glyph* pending;
+    struct pending_glyph_s* pending;
     int pending_count;
     int pending_capacity;
     Uint8* pending_pixels;
@@ -173,7 +173,7 @@ static int load_font_ttf(const char* path, TTF_Font** out_font, Uint8** out_data
 
 /* ---------- 图集上传 ---------- */
 
-static int create_atlas(struct text_context* context)
+static int create_atlas(struct text_context_s* context)
 {
     SDL_GPUTextureCreateInfo texture_info;
     SDL_zero(texture_info);
@@ -241,13 +241,13 @@ static int create_atlas(struct text_context* context)
     return 0;
 }
 
-static int ensure_pending_space(struct text_context* context, int pixel_bytes)
+static int ensure_pending_space(struct text_context_s* context, int pixel_bytes)
 {
     if (context->pending_count >= context->pending_capacity)
     {
         int new_capacity = context->pending_capacity == 0 ? 64 : context->pending_capacity * 2;
-        struct pending_glyph* grown = (struct pending_glyph*)yia_realloc(
-            context->pending, (size_t)new_capacity * sizeof(struct pending_glyph));
+        struct pending_glyph_s* grown = (struct pending_glyph_s*)yia_realloc(
+            context->pending, (size_t)new_capacity * sizeof(struct pending_glyph_s));
         if (grown == NULL)
         {
             return -1;
@@ -276,12 +276,12 @@ static int ensure_pending_space(struct text_context* context, int pixel_bytes)
 
 /* ---------- 字形缓存 ---------- */
 
-static struct glyph_entry* glyph_table_find(struct text_context* context, Uint32 codepoint, Uint32 size)
+static struct glyph_entry_s* glyph_table_find(struct text_context_s* context, Uint32 codepoint, Uint32 size)
 {
     Uint32 slot = glyph_hash(codepoint, size);
     for (int probe = 0; probe < YIA_GLYPH_TABLE_SIZE; probe++)
     {
-        struct glyph_entry* entry = &context->glyphs[(slot + (Uint32)probe) & (YIA_GLYPH_TABLE_SIZE - 1)];
+        struct glyph_entry_s* entry = &context->glyphs[(slot + (Uint32)probe) & (YIA_GLYPH_TABLE_SIZE - 1)];
         if (!entry->used)
         {
             return NULL;
@@ -296,7 +296,7 @@ static struct glyph_entry* glyph_table_find(struct text_context* context, Uint32
 
 /* 淘汰单个图集页：清掉引用该页的全部字形表项并重置页游标（LRU 粒度 = 整页）。
  * 旧字形不再被引用（其图集区域可能被新字形覆盖，但不会再有绘制指向它）。 */
-static void glyph_evict_page(struct text_context* context, int page)
+static void glyph_evict_page(struct text_context_s* context, int page)
 {
     int kept = 0;
     for (int i = 0; i < YIA_GLYPH_TABLE_SIZE; i++)
@@ -318,7 +318,7 @@ static void glyph_evict_page(struct text_context* context, int page)
 }
 
 /* 返回区内最近未使用的一页（淘汰候选）。区：0=静态（页 0..STATIC-1），1=动态 */
-static int evict_candidate_page(struct text_context* context, int dynamic)
+static int evict_candidate_page(struct text_context_s* context, int dynamic)
 {
     int first = dynamic ? YIA_ATLAS_STATIC_PAGES : 0;
     int count = dynamic ? YIA_ATLAS_DYNAMIC_PAGES : YIA_ATLAS_STATIC_PAGES;
@@ -337,7 +337,7 @@ static int evict_candidate_page(struct text_context* context, int dynamic)
 
 /* 为 dynamic/static 字形选择分配页：优先最近使用的可放页（聚合同页利于整页淘汰）；
  * 全区页都放不下时淘汰最旧页并返回。 */
-static int select_page(struct text_context* context, int dynamic, int glyph_height)
+static int select_page(struct text_context_s* context, int dynamic, int glyph_height)
 {
     int first = dynamic ? YIA_ATLAS_STATIC_PAGES : 0;
     int count = dynamic ? YIA_ATLAS_DYNAMIC_PAGES : YIA_ATLAS_STATIC_PAGES;
@@ -368,12 +368,12 @@ static int select_page(struct text_context* context, int dynamic, int glyph_heig
     return victim;
 }
 
-static struct glyph_entry* glyph_table_insert(struct text_context* context, Uint32 codepoint, Uint32 size)
+static struct glyph_entry_s* glyph_table_insert(struct text_context_s* context, Uint32 codepoint, Uint32 size)
 {
     Uint32 slot = glyph_hash(codepoint, size);
     for (int probe = 0; probe < YIA_GLYPH_TABLE_SIZE; probe++)
     {
-        struct glyph_entry* entry = &context->glyphs[(slot + (Uint32)probe) & (YIA_GLYPH_TABLE_SIZE - 1)];
+        struct glyph_entry_s* entry = &context->glyphs[(slot + (Uint32)probe) & (YIA_GLYPH_TABLE_SIZE - 1)];
         if (!entry->used)
         {
             SDL_zero(*entry);
@@ -387,7 +387,7 @@ static struct glyph_entry* glyph_table_insert(struct text_context* context, Uint
     return NULL;   /* 表满 */
 }
 
-static int set_face_size(struct text_context* context, Uint32 size)
+static int set_face_size(struct text_context_s* context, Uint32 size)
 {
     if (context->current_size == size)
     {
@@ -410,10 +410,10 @@ static int set_face_size(struct text_context* context, Uint32 size)
 }
 
 /* 光栅化一个字形并打包进图集，返回缓存项（失败返回 NULL） */
-static struct glyph_entry* rasterize_glyph(struct text_context* context, Uint32 codepoint,
+static struct glyph_entry_s* rasterize_glyph(struct text_context_s* context, Uint32 codepoint,
                                            Uint32 size, int dynamic)
 {
-    struct glyph_entry* entry = glyph_table_insert(context, codepoint, size);
+    struct glyph_entry_s* entry = glyph_table_insert(context, codepoint, size);
     if (entry == NULL)
     {
         /* 字形表耗尽：淘汰动态区最旧页释放表项（静态 UI 页受保护） */
@@ -579,7 +579,7 @@ static struct glyph_entry* rasterize_glyph(struct text_context* context, Uint32 
         return NULL;
     }
 
-    struct pending_glyph* pending = &context->pending[context->pending_count++];
+    struct pending_glyph_s* pending = &context->pending[context->pending_count++];
     pending->atlas_page = page;
     pending->atlas_x = atlas_x;
     pending->atlas_y = atlas_y;
@@ -607,10 +607,10 @@ static struct glyph_entry* rasterize_glyph(struct text_context* context, Uint32 
     return entry;
 }
 
-static struct glyph_entry* glyph_lookup(struct text_context* context, Uint32 codepoint,
+static struct glyph_entry_s* glyph_lookup(struct text_context_s* context, Uint32 codepoint,
                                          Uint32 size, int dynamic)
 {
-    struct glyph_entry* entry = glyph_table_find(context, codepoint, size);
+    struct glyph_entry_s* entry = glyph_table_find(context, codepoint, size);
     if (entry != NULL)
     {
         context->page_last_used[entry->atlas_page] = ++context->page_tick;
@@ -621,9 +621,9 @@ static struct glyph_entry* glyph_lookup(struct text_context* context, Uint32 cod
 
 /* ---------- 公共接口 ---------- */
 
-struct text_context* render_text_create(SDL_GPUDevice* device, const char* font_path)
+struct text_context_s* render_text_create(SDL_GPUDevice* device, const char* font_path)
 {
-    struct text_context* context = (struct text_context*)yia_calloc(1, sizeof(struct text_context));
+    struct text_context_s* context = (struct text_context_s*)yia_calloc(1, sizeof(struct text_context_s));
     if (context == NULL)
     {
         return NULL;
@@ -701,7 +701,7 @@ struct text_context* render_text_create(SDL_GPUDevice* device, const char* font_
     return context;
 }
 
-void render_text_destroy(struct text_context* context)
+void render_text_destroy(struct text_context_s* context)
 {
     if (context == NULL)
     {
@@ -727,12 +727,12 @@ void render_text_destroy(struct text_context* context)
     yia_free(context);
 }
 
-SDL_GPUTexture* render_text_get_atlas(struct text_context* context)
+SDL_GPUTexture* render_text_get_atlas(struct text_context_s* context)
 {
     return context != NULL ? context->atlas : NULL;
 }
 
-static float measure_internal(struct text_context* context, const char* text,
+static float measure_internal(struct text_context_s* context, const char* text,
                               float size_px, int dynamic)
 {
     if (context == NULL || text == NULL)
@@ -752,7 +752,7 @@ static float measure_internal(struct text_context* context, const char* text,
     while (*cursor != '\0')
     {
         Uint32 codepoint = utils_utf8_next(&cursor);   /* 见下方说明 */
-        struct glyph_entry* entry = glyph_lookup(context, codepoint, size, dynamic);
+        struct glyph_entry_s* entry = glyph_lookup(context, codepoint, size, dynamic);
         if (entry != NULL)
         {
             width += entry->advance * scale;
@@ -765,18 +765,13 @@ static float measure_internal(struct text_context* context, const char* text,
     return width;
 }
 
-float render_text_measure(struct text_context* context, const char* text, float size_px)
+float render_text_measure(struct text_context_s* context, const char* text, float size_px)
 {
     return measure_internal(context, text, size_px, 0);
 }
 
-/* 动态变体：字形进可淘汰图集页（滚动歌词等长变文字用） */
-float render_text_measure_dynamic(struct text_context* context, const char* text, float size_px)
-{
-    return measure_internal(context, text, size_px, 1);
-}
 
-static float draw_internal(struct text_context* context, struct render_context* gpu,
+static float draw_internal(struct text_context_s* context, struct render_context_s* gpu,
                            float x, float y, const char* text, float size_px,
                            SDL_FColor color, int dynamic)
 {
@@ -806,7 +801,7 @@ static float draw_internal(struct text_context* context, struct render_context* 
             continue;
         }
 
-        struct glyph_entry* entry = glyph_lookup(context, codepoint, size, dynamic);
+        struct glyph_entry_s* entry = glyph_lookup(context, codepoint, size, dynamic);
         if (entry == NULL)
         {
             pen_x += size_px * 0.5f;
@@ -837,21 +832,21 @@ static float draw_internal(struct text_context* context, struct render_context* 
     return pen_x - x;
 }
 
-float render_text_draw(struct text_context* context, struct render_context* gpu,
+float render_text_draw(struct text_context_s* context, struct render_context_s* gpu,
                        float x, float y, const char* text, float size_px, SDL_FColor color)
 {
     return draw_internal(context, gpu, x, y, text, size_px, color, 0);
 }
 
 /* 动态变体：字形进可淘汰图集页（滚动歌词等长变文字用） */
-float render_text_draw_dynamic(struct text_context* context, struct render_context* gpu,
+float render_text_draw_dynamic(struct text_context_s* context, struct render_context_s* gpu,
                                float x, float y, const char* text, float size_px,
                                SDL_FColor color)
 {
     return draw_internal(context, gpu, x, y, text, size_px, color, 1);
 }
 
-static float draw_ellipsized_internal(struct text_context* context, struct render_context* gpu,
+static float draw_ellipsized_internal(struct text_context_s* context, struct render_context_s* gpu,
                                        float x, float y, const char* text, float size_px,
                                        SDL_FColor color, float max_width, int dynamic)
 {
@@ -894,7 +889,7 @@ static float draw_ellipsized_internal(struct text_context* context, struct rende
     return width;
 }
 
-float render_text_draw_ellipsized(struct text_context* context, struct render_context* gpu,
+float render_text_draw_ellipsized(struct text_context_s* context, struct render_context_s* gpu,
                                   float x, float y, const char* text, float size_px,
                                   SDL_FColor color, float max_width)
 {
@@ -902,14 +897,14 @@ float render_text_draw_ellipsized(struct text_context* context, struct render_co
 }
 
 /* 动态变体：字形进可淘汰图集页（滚动歌词等长变文字用） */
-float render_text_draw_ellipsized_dynamic(struct text_context* context, struct render_context* gpu,
+float render_text_draw_ellipsized_dynamic(struct text_context_s* context, struct render_context_s* gpu,
                                           float x, float y, const char* text, float size_px,
                                           SDL_FColor color, float max_width)
 {
     return draw_ellipsized_internal(context, gpu, x, y, text, size_px, color, max_width, 1);
 }
 
-void render_text_flush_pending(struct text_context* context)
+void render_text_flush_pending(struct text_context_s* context)
 {
     if (context == NULL || context->pending_count == 0 || context->pending_pixels_used == 0)
     {
@@ -938,7 +933,7 @@ void render_text_flush_pending(struct text_context* context)
 
     for (int i = 0; i < context->pending_count; i++)
     {
-        const struct pending_glyph* pending = &context->pending[i];
+        const struct pending_glyph_s* pending = &context->pending[i];
 
         SDL_GPUTextureTransferInfo source;
         SDL_zero(source);
@@ -972,24 +967,24 @@ void render_text_flush_pending(struct text_context* context)
 
 /* ---------- 行布局缓存：布局一次，动画仅 scale 变换，零重排 ---------- */
 
-struct line_layout_quad
+struct line_layout_quad_s
 {
     float x, y, w, h;
     float u0, v0, u1, v1;
     float page;
 };
 
-struct text_line_layout
+struct text_line_layout_s
 {
-    struct line_layout_quad* quads;
+    struct line_layout_quad_s* quads;
     int count;
     int capacity;
     float width;
 };
 
 /* 布局核心：量化基档 + 记录顶点（坐标相对 0,0 原点），之后不再触碰 TTF */
-static struct text_line_layout* line_layout_build(struct text_context* context,
-                                                 struct render_context* gpu,
+static struct text_line_layout_s* line_layout_build(struct text_context_s* context,
+                                                 struct render_context_s* gpu,
                                                  const char* text, float size_px, int dynamic)
 {
     if (context == NULL || gpu == NULL || text == NULL)
@@ -1005,14 +1000,14 @@ static struct text_line_layout* line_layout_build(struct text_context* context,
     }
     float scale = target_size / (float)size;
 
-    struct text_line_layout* layout = (struct text_line_layout*)yia_calloc(1, sizeof(struct text_line_layout));
+    struct text_line_layout_s* layout = (struct text_line_layout_s*)yia_calloc(1, sizeof(struct text_line_layout_s));
     if (layout == NULL)
     {
         return NULL;
     }
     layout->capacity = 32;
-    layout->quads = (struct line_layout_quad*)yia_malloc(
-        (size_t)layout->capacity * sizeof(struct line_layout_quad));
+    layout->quads = (struct line_layout_quad_s*)yia_malloc(
+        (size_t)layout->capacity * sizeof(struct line_layout_quad_s));
     if (layout->quads == NULL)
     {
         yia_free(layout);
@@ -1030,7 +1025,7 @@ static struct text_line_layout* line_layout_build(struct text_context* context,
             continue;
         }
 
-        struct glyph_entry* entry = glyph_lookup(context, codepoint, size, dynamic);
+        struct glyph_entry_s* entry = glyph_lookup(context, codepoint, size, dynamic);
         if (entry == NULL)
         {
             pen_x += size_px * 0.5f;
@@ -1042,8 +1037,8 @@ static struct text_line_layout* line_layout_build(struct text_context* context,
             if (layout->count >= layout->capacity)
             {
                 int new_capacity = layout->capacity * 2;
-                struct line_layout_quad* grown = (struct line_layout_quad*)yia_realloc(
-                    layout->quads, (size_t)new_capacity * sizeof(struct line_layout_quad));
+                struct line_layout_quad_s* grown = (struct line_layout_quad_s*)yia_realloc(
+                    layout->quads, (size_t)new_capacity * sizeof(struct line_layout_quad_s));
                 if (grown == NULL)
                 {
                     break;
@@ -1051,7 +1046,7 @@ static struct text_line_layout* line_layout_build(struct text_context* context,
                 layout->quads = grown;
                 layout->capacity = new_capacity;
             }
-            struct line_layout_quad* q = &layout->quads[layout->count++];
+            struct line_layout_quad_s* q = &layout->quads[layout->count++];
             q->x = pen_x + entry->bearing_x * scale;
             q->y = baseline - entry->bearing_y * scale;
             q->w = entry->width * scale;
@@ -1075,15 +1070,15 @@ static struct text_line_layout* line_layout_build(struct text_context* context,
     return layout;
 }
 
-struct text_line_layout* render_text_line_layout_create(struct text_context* context,
-                                                       struct render_context* gpu,
+struct text_line_layout_s* render_text_line_layout_create(struct text_context_s* context,
+                                                       struct render_context_s* gpu,
                                                        const char* text, float size_px, int dynamic)
 {
     return line_layout_build(context, gpu, text, size_px, dynamic);
 }
 
-struct text_line_layout* render_text_line_layout_create_ellipsized(struct text_context* context,
-                                                                  struct render_context* gpu,
+struct text_line_layout_s* render_text_line_layout_create_ellipsized(struct text_context_s* context,
+                                                                  struct render_context_s* gpu,
                                                                   const char* text, float size_px,
                                                                   int dynamic, float max_width)
 {
@@ -1124,7 +1119,7 @@ struct text_line_layout* render_text_line_layout_create_ellipsized(struct text_c
     return line_layout_build(context, gpu, buffer, size_px, dynamic);
 }
 
-void render_text_line_layout_destroy(struct text_line_layout* layout)
+void render_text_line_layout_destroy(struct text_line_layout_s* layout)
 {
     if (layout == NULL)
     {
@@ -1134,12 +1129,12 @@ void render_text_line_layout_destroy(struct text_line_layout* layout)
     yia_free(layout);
 }
 
-float render_text_line_layout_width(const struct text_line_layout* layout)
+float render_text_line_layout_width(const struct text_line_layout_s* layout)
 {
     return layout != NULL ? layout->width : 0.0f;
 }
 
-void render_text_line_layout_draw(struct render_context* gpu, const struct text_line_layout* layout,
+void render_text_line_layout_draw(struct render_context_s* gpu, const struct text_line_layout_s* layout,
                                   float x, float y, float scale, SDL_FColor color)
 {
     if (gpu == NULL || layout == NULL)
@@ -1148,7 +1143,7 @@ void render_text_line_layout_draw(struct render_context* gpu, const struct text_
     }
     for (int i = 0; i < layout->count; i++)
     {
-        const struct line_layout_quad* q = &layout->quads[i];
+        const struct line_layout_quad_s* q = &layout->quads[i];
         render_gpu_push_text_quad(gpu,
                                   x + q->x * scale, y + q->y * scale,
                                   q->w * scale, q->h * scale,

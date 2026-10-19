@@ -37,7 +37,7 @@ enum frame_drag_mode
     DRAG_RESIZE = 2
 };
 
-struct frame_state
+struct frame_state_s
 {
     int drag_mode;
     int resize_edges;
@@ -63,7 +63,7 @@ struct frame_state
     SDL_Cursor* cursor_nesw;
 };
 
-static struct frame_state frame_state;
+static struct frame_state_s frame_state;
 
 /* ---------- 光标 ---------- */
 
@@ -117,7 +117,7 @@ static int window_is_fullscreen(void)
     return frame_state.fullscreen;
 }
 
-static int hit_test_edges(struct app_context* app, float x, float y)
+static int hit_test_edges(struct app_context_s* app, float x, float y)
 {
     if (window_is_fullscreen())
     {
@@ -149,7 +149,7 @@ static int hit_test_edges(struct app_context* app, float x, float y)
 
 /* ---------- 生命周期 ---------- */
 
-void window_frame_init(struct app_context* app)
+void window_frame_init(struct app_context_s* app)
 {
     SDL_zero(frame_state);
     frame_state.drag_mode = DRAG_NONE;
@@ -175,7 +175,7 @@ void window_frame_init(struct app_context* app)
 #endif
 }
 
-void window_frame_toggle_fullscreen(struct app_context* app)
+void window_frame_toggle_fullscreen(struct app_context_s* app)
 {
     if (app == NULL || app->window == NULL)
     {
@@ -209,7 +209,7 @@ void window_frame_toggle_fullscreen(struct app_context* app)
 
 /* ---------- 拖拽 / 缩放 ---------- */
 
-static void begin_interaction(struct app_context* app, int mode, int edges)
+static void begin_interaction(struct app_context_s* app, int mode, int edges)
 {
     int window_x = 0;
     int window_y = 0;
@@ -234,7 +234,7 @@ static void begin_interaction(struct app_context* app, int mode, int edges)
     SDL_CaptureMouse(true);
 }
 
-int window_frame_handle_button_down(struct app_context* app, float x, float y)
+int window_frame_handle_button_down(struct app_context_s* app, float x, float y)
 {
     if (app == NULL || app->window == NULL)
     {
@@ -251,7 +251,7 @@ int window_frame_handle_button_down(struct app_context* app, float x, float y)
     return 0;
 }
 
-void window_frame_start_drag(struct app_context* app, float x, float y)
+void window_frame_start_drag(struct app_context_s* app, float x, float y)
 {
     if (app == NULL || window_is_fullscreen())
     {
@@ -266,7 +266,7 @@ void window_frame_start_drag(struct app_context* app, float x, float y)
     begin_interaction(app, DRAG_MOVE, 0);
 }
 
-void window_frame_handle_button_up(struct app_context* app)
+void window_frame_handle_button_up(struct app_context_s* app)
 {
     (void)app;
     if (frame_state.drag_mode != DRAG_NONE)
@@ -278,7 +278,7 @@ void window_frame_handle_button_up(struct app_context* app)
     apply_cursor(0);
 }
 
-int window_frame_handle_motion(struct app_context* app, float x, float y)
+int window_frame_handle_motion(struct app_context_s* app, float x, float y)
 {
     if (app == NULL || app->window == NULL)
     {

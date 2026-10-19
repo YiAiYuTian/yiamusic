@@ -55,7 +55,7 @@ void ui_theme_advance(float dt)
 }
 
 /* 取一个槽位当前显示色（过渡期间在旧色与新主题色之间插值） */
-static void theme_slot_color(const yia_host_api* api, void* host, int slot, float out[4])
+static void theme_slot_color(const yia_host_api_t* api, void* host, int slot, float out[4])
 {
     const float* target = api->get_theme_color(host, slot);
     if (!g_primed)
@@ -81,7 +81,7 @@ static void theme_slot_color(const yia_host_api* api, void* host, int slot, floa
     memcpy(g_display[slot], out, sizeof(float) * 4);
 }
 
-void ui_theme_color(const yia_host_api* api, void* host, int slot, float alpha, float out[4])
+void ui_theme_color(const yia_host_api_t* api, void* host, int slot, float alpha, float out[4])
 {
     float color[4];
     theme_slot_color(api, host, slot, color);
@@ -91,7 +91,7 @@ void ui_theme_color(const yia_host_api* api, void* host, int slot, float alpha, 
     out[3] = color[3] * alpha;
 }
 
-void ui_theme_ramp(const yia_host_api* api, void* host, float t, float alpha, float out[4])
+void ui_theme_ramp(const yia_host_api_t* api, void* host, float t, float alpha, float out[4])
 {
     float a[4];
     float b[4];

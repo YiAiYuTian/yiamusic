@@ -1,4 +1,4 @@
-#include "audio/audio_player.h"
+﻿#include "audio/audio_player.h"
 #include "utils/logger.h"
 #include "utils/memory.h"
 
@@ -22,7 +22,7 @@
 #define YIA_TAP_CAPACITY_FRAMES    (1 << 15)
 #define YIA_OUTPUT_MAX_FRAMES      8192        /* 回调单次输出上限 */
 
-struct audio_player
+struct audio_player_s
 {
     SDL_AudioStream* stream;
 
@@ -33,7 +33,7 @@ struct audio_player
     SDL_Mutex* data_mutex;
     void (*dsp_fn)(void*, float*, int);   /* DSP 槽位（主线程写，解码线程读） */
     void* dsp_userdata;          /* 保护以下全部数据域 */
-    struct audio_decoder* decoder;
+    struct audio_decoder_s* decoder;
     float* ring;
     int ring_read;
     int ring_write;
@@ -42,7 +42,7 @@ struct audio_player
     int end_of_data;                /* 解码器已到文件末尾 */
 
     /* 无缝接歌（data_mutex 保护） */
-    struct audio_decoder* next_decoder;   /* 预置的下一首；当前曲 EOF 时由解码线程切换 */
+    struct audio_decoder_s* next_decoder;   /* 预置的下一首；当前曲 EOF 时由解码线程切换 */
     int gapless_switched;                 /* 1 = 解码线程已自动切换（主线程消费后清零） */
     Uint64 gapless_base_frames;           /* 切换瞬间的 frames_played 基线（供位置回绕） */
 
@@ -53,7 +53,7 @@ struct audio_player
     char fmt_codec[16];
 
     /* 均衡器（data_mutex 保护；指针借用，所有权归 app） */
-    struct audio_eq* eq;
+    struct audio_eq_s* eq;
 
     float* scratch;                 /* 解码线程专用 */
     float* output;                  /* 回调线程专用输出缓冲 */
@@ -122,9 +122,9 @@ static void ring_push(float* ring, int capacity, int* write_index, int* count, c
 
 /* ---------- 解码线程 ---------- */
 
-static void refresh_format_locked(struct audio_player* player);   /* 前向声明（定义在后） */
+static void refresh_format_locked(struct audio_player_s* player);   /* 前向声明（定义在后） */
 
-static void apply_seek_locked(struct audio_player* player, double seconds)
+static void apply_seek_locked(struct audio_player_s* player, double seconds)
 {
     if (audio_decoder_seek(player->decoder, seconds) == 0)
     {
@@ -142,7 +142,7 @@ static void apply_seek_locked(struct audio_player* player, double seconds)
 
 static int SDLCALL decode_thread_func(void* data)
 {
-    struct audio_player* player = (struct audio_player*)data;
+    struct audio_player_s* player = (struct audio_player_s*)data;
 
     while (SDL_GetAtomicInt(&player->running))
     {
@@ -225,7 +225,7 @@ static int SDLCALL decode_thread_func(void* data)
 
 static void SDLCALL audio_stream_callback(void* userdata, SDL_AudioStream* stream, int additional_amount, int total_amount)
 {
-    struct audio_player* player = (struct audio_player*)userdata;
+    struct audio_player_s* player = (struct audio_player_s*)userdata;
 
     (void)total_amount;
 
@@ -314,9 +314,9 @@ static void SDLCALL audio_stream_callback(void* userdata, SDL_AudioStream* strea
 
 /* ---------- 生命周期 ---------- */
 
-struct audio_player* audio_player_create(void)
+struct audio_player_s* audio_player_create(void)
 {
-    struct audio_player* player = (struct audio_player*)yia_calloc(1, sizeof(struct audio_player));
+    struct audio_player_s* player = (struct audio_player_s*)yia_calloc(1, sizeof(struct audio_player_s));
     if (player == NULL)
     {
         return NULL;
@@ -375,7 +375,7 @@ struct audio_player* audio_player_create(void)
 }
 
 /* 内部卸载：要求调用方已持有 stream 锁 */
-static void unload_locked(struct audio_player* player)
+static void unload_locked(struct audio_player_s* player)
 {
     SDL_PauseAudioStreamDevice(player->stream);
     SDL_ClearAudioStream(player->stream);
@@ -409,7 +409,7 @@ static void unload_locked(struct audio_player* player)
     SDL_UnlockMutex(player->data_mutex);
 }
 
-void audio_player_destroy(struct audio_player* player)
+void audio_player_destroy(struct audio_player_s* player)
 {
     if (player == NULL)
     {
@@ -445,7 +445,7 @@ void audio_player_destroy(struct audio_player* player)
 }
 
 /* 刷新格式快照（调用方必须已持有 data_mutex） */
-static void refresh_format_locked(struct audio_player* player)
+static void refresh_format_locked(struct audio_player_s* player)
 {
     player->fmt_bit_rate = 0;
     player->fmt_sample_rate = 0;
@@ -467,7 +467,7 @@ static void refresh_format_locked(struct audio_player* player)
     }
 }
 
-int audio_player_get_format(struct audio_player* player,
+int audio_player_get_format(struct audio_player_s* player,
                             int* out_bit_rate, int* out_sample_rate,
                             int* out_channels, const char** out_codec)
 {
@@ -485,7 +485,7 @@ int audio_player_get_format(struct audio_player* player,
     return ok;
 }
 
-int audio_player_load(struct audio_player* player, struct audio_decoder* decoder)
+int audio_player_load(struct audio_player_s* player, struct audio_decoder_s* decoder)
 {
     if (player == NULL || decoder == NULL)
     {
@@ -520,7 +520,7 @@ int audio_player_load(struct audio_player* player, struct audio_decoder* decoder
     return 0;
 }
 
-void audio_player_set_next(struct audio_player* player, struct audio_decoder* decoder)
+void audio_player_set_next(struct audio_player_s* player, struct audio_decoder_s* decoder)
 {
     if (player == NULL)
     {
@@ -537,7 +537,7 @@ void audio_player_set_next(struct audio_player* player, struct audio_decoder* de
     SDL_UnlockMutex(player->data_mutex);
 }
 
-int audio_player_take_gapless(struct audio_player* player)
+int audio_player_take_gapless(struct audio_player_s* player)
 {
     int switched = 0;
     if (player == NULL)
@@ -569,32 +569,32 @@ int audio_player_take_gapless(struct audio_player* player)
     return switched;
 }
 
-struct audio_decoder* audio_player_consume_next(struct audio_player* player)
+struct audio_decoder_s* audio_player_consume_next(struct audio_player_s* player)
 {
     if (player == NULL)
     {
         return NULL;
     }
     SDL_LockMutex(player->data_mutex);
-    struct audio_decoder* decoder = player->next_decoder;
+    struct audio_decoder_s* decoder = player->next_decoder;
     player->next_decoder = NULL;
     SDL_UnlockMutex(player->data_mutex);
     return decoder;
 }
 
-const struct audio_decoder* audio_player_get_decoder(struct audio_player* player)
+const struct audio_decoder_s* audio_player_get_decoder(struct audio_player_s* player)
 {
     if (player == NULL)
     {
         return NULL;
     }
     SDL_LockMutex(player->data_mutex);
-    const struct audio_decoder* decoder = player->decoder;
+    const struct audio_decoder_s* decoder = player->decoder;
     SDL_UnlockMutex(player->data_mutex);
     return decoder;
 }
 
-void audio_player_set_eq(struct audio_player* player, struct audio_eq* eq)
+void audio_player_set_eq(struct audio_player_s* player, struct audio_eq_s* eq)
 {
     if (player == NULL)
     {
@@ -605,7 +605,7 @@ void audio_player_set_eq(struct audio_player* player, struct audio_eq* eq)
     SDL_UnlockMutex(player->data_mutex);
 }
 
-void audio_player_set_eq_gain(struct audio_player* player, const float gain_db[10], float preamp_db)
+void audio_player_set_eq_gain(struct audio_player_s* player, const float gain_db[10], float preamp_db)
 {
     if (player == NULL)
     {
@@ -619,7 +619,7 @@ void audio_player_set_eq_gain(struct audio_player* player, const float gain_db[1
     SDL_UnlockMutex(player->data_mutex);
 }
 
-void audio_player_get_eq_gain(struct audio_player* player, float out_gain[10], float* out_preamp)
+void audio_player_get_eq_gain(struct audio_player_s* player, float out_gain[10], float* out_preamp)
 {
     if (player == NULL || out_gain == NULL)
     {
@@ -648,7 +648,7 @@ void audio_player_get_eq_gain(struct audio_player* player, float out_gain[10], f
     SDL_UnlockMutex(player->data_mutex);
 }
 
-void audio_player_unload(struct audio_player* player)
+void audio_player_unload(struct audio_player_s* player)
 {
     if (player == NULL)
     {
@@ -669,7 +669,7 @@ void audio_player_unload(struct audio_player* player)
     }
 }
 
-void audio_player_play(struct audio_player* player)
+void audio_player_play(struct audio_player_s* player)
 {
     if (player == NULL || player->state == AUDIO_STATE_PLAYING)
     {
@@ -688,7 +688,7 @@ void audio_player_play(struct audio_player* player)
     SDL_UnlockAudioStream(player->stream);
 }
 
-void audio_player_pause(struct audio_player* player)
+void audio_player_pause(struct audio_player_s* player)
 {
     if (player == NULL || player->state != AUDIO_STATE_PLAYING)
     {
@@ -702,16 +702,8 @@ void audio_player_pause(struct audio_player* player)
     SDL_UnlockAudioStream(player->stream);
 }
 
-void audio_player_stop(struct audio_player* player)
-{
-    if (player == NULL)
-    {
-        return;
-    }
-    audio_player_unload(player);
-}
 
-void audio_player_set_speed(struct audio_player* player, float speed)
+void audio_player_set_speed(struct audio_player_s* player, float speed)
 {
     if (player == NULL)
     {
@@ -724,7 +716,7 @@ void audio_player_set_speed(struct audio_player* player, float speed)
     SDL_UnlockAudioStream(player->stream);
 }
 
-float audio_player_get_speed(struct audio_player* player)
+float audio_player_get_speed(struct audio_player_s* player)
 {
     if (player == NULL)
     {
@@ -736,7 +728,7 @@ float audio_player_get_speed(struct audio_player* player)
     return speed;
 }
 
-void audio_player_set_dsp(struct audio_player* player, void (*fn)(void*, float*, int), void* userdata)
+void audio_player_set_dsp(struct audio_player_s* player, void (*fn)(void*, float*, int), void* userdata)
 {
     if (player == NULL)
     {
@@ -748,7 +740,7 @@ void audio_player_set_dsp(struct audio_player* player, void (*fn)(void*, float*,
     SDL_UnlockMutex(player->data_mutex);
 }
 
-void audio_player_set_volume(struct audio_player* player, float volume)
+void audio_player_set_volume(struct audio_player_s* player, float volume)
 {
     if (player == NULL)
     {
@@ -759,7 +751,7 @@ void audio_player_set_volume(struct audio_player* player, float volume)
     SDL_UnlockAudioStream(player->stream);
 }
 
-float audio_player_get_volume(struct audio_player* player)
+float audio_player_get_volume(struct audio_player_s* player)
 {
     if (player == NULL)
     {
@@ -771,7 +763,7 @@ float audio_player_get_volume(struct audio_player* player)
     return volume;
 }
 
-int audio_player_seek(struct audio_player* player, double seconds)
+int audio_player_seek(struct audio_player_s* player, double seconds)
 {
     if (player == NULL)
     {
@@ -816,7 +808,7 @@ int audio_player_seek(struct audio_player* player, double seconds)
     return -1;   /* 解码线程长时间持锁：放弃本次 seek，绝不阻塞主线程 */
 }
 
-double audio_player_get_position(struct audio_player* player)
+double audio_player_get_position(struct audio_player_s* player)
 {
     if (player == NULL)
     {
@@ -828,7 +820,7 @@ double audio_player_get_position(struct audio_player* player)
     return position;
 }
 
-double audio_player_get_duration(struct audio_player* player)
+double audio_player_get_duration(struct audio_player_s* player)
 {
     if (player == NULL)
     {
@@ -849,7 +841,7 @@ double audio_player_get_duration(struct audio_player* player)
     return 0.0;   /* 解码线程长时间持锁：返回 0，绝不阻塞调用方 */
 }
 
-enum audio_play_state audio_player_get_state(struct audio_player* player)
+enum audio_play_state audio_player_get_state(struct audio_player_s* player)
 {
     if (player == NULL)
     {
@@ -861,7 +853,7 @@ enum audio_play_state audio_player_get_state(struct audio_player* player)
     return state;
 }
 
-int audio_player_drain_tap(struct audio_player* player, float* buffer, int max_frames)
+int audio_player_drain_tap(struct audio_player_s* player, float* buffer, int max_frames)
 {
     if (player == NULL || buffer == NULL || max_frames <= 0)
     {
@@ -879,7 +871,7 @@ int audio_player_drain_tap(struct audio_player* player, float* buffer, int max_f
     return taken;
 }
 
-int audio_player_is_end_reached(struct audio_player* player)
+int audio_player_is_end_reached(struct audio_player_s* player)
 {
     if (player == NULL)
     {
@@ -891,7 +883,7 @@ int audio_player_is_end_reached(struct audio_player* player)
     return end;
 }
 
-void audio_player_clear_end(struct audio_player* player)
+void audio_player_clear_end(struct audio_player_s* player)
 {
     if (player == NULL)
     {

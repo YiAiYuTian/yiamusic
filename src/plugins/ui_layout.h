@@ -2,12 +2,12 @@
 #define YIA_UI_LAYOUT_H
 
 /*
- * 内置界面的布局令牌层（ui_layout）：
+ * 内置界面的布局令牌层（ui_layout_t）：
  * 所有"几何常量 + 比例"集中在这里，按窗口尺寸一次算好，绘制函数只读结果。
  * 约定：基准 1280×800；scale 按宽度自适应并钳制到 0.85..1.8。
  */
 
-typedef struct ui_layout
+typedef struct ui_layout_s
 {
     float width, height;
     float scale;              /* 以 1280 宽为基准的缩放 */
@@ -48,8 +48,8 @@ typedef struct ui_layout
 
     /* 标题跑马灯两侧遮罩宽度 */
     float mask_w;
-} ui_layout;
+} ui_layout_t;
 
-void ui_layout_update(ui_layout* layout, float window_w, float window_h);
+void ui_layout_update(ui_layout_t* layout, float window_w, float window_h);
 
 #endif /* YIA_UI_LAYOUT_H */

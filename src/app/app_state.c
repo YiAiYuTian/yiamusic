@@ -9,7 +9,7 @@
 
 #include <SDL3/SDL.h>
 
-void app_state_load_settings(struct app_context* app)
+void app_state_load_settings(struct app_context_s* app)
 {
     if (app == NULL)
     {
@@ -24,14 +24,14 @@ void app_state_load_settings(struct app_context* app)
     char settings_path[YIA_UTILS_MAX_PATH];
     SDL_snprintf(settings_path, sizeof(settings_path), "%syiamusic.settings", base_path);
 
-    struct app_settings settings;
+    struct app_settings_s settings;
     if (settings_load(&settings, settings_path) == 0)
     {
         settings_apply(&settings, &app->config);
     }
 }
 
-void app_state_save_settings(const struct app_context* app)
+void app_state_save_settings(const struct app_context_s* app)
 {
     if (app == NULL || app->window == NULL)
     {
@@ -43,7 +43,7 @@ void app_state_save_settings(const struct app_context* app)
         return;
     }
 
-    struct app_settings settings;
+    struct app_settings_s settings;
     settings_init(&settings);
     settings.has_theme = 1;
     settings.theme = theme_index();
@@ -86,7 +86,7 @@ void app_state_save_settings(const struct app_context* app)
     }
 }
 
-void app_state_save_playback(const struct app_context* app)
+void app_state_save_playback(const struct app_context_s* app)
 {
     if (app == NULL)
     {
@@ -112,7 +112,7 @@ void app_state_save_playback(const struct app_context* app)
     SDL_CloseIO(io);
 }
 
-int app_state_restore_playback(struct app_context* app)
+int app_state_restore_playback(struct app_context_s* app)
 {
     if (app == NULL)
     {

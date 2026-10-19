@@ -41,7 +41,7 @@ enum app_config_explicit
     CFG_EXPLICIT_WINDOW_POS = 1u << 7
 };
 
-struct app_config
+struct app_config_s
 {
     int window_width;
     int window_height;
@@ -98,7 +98,7 @@ struct app_config
     unsigned int explicit_mask;     /* CFG_EXPLICIT_*：ini 里显式写出的键 */
 };
 
-void config_set_defaults(struct app_config* config);
-int config_load_file(struct app_config* config, const char* path);
+void config_set_defaults(struct app_config_s* config);
+int config_load_file(struct app_config_s* config, const char* path);
 
 #endif /* YIA_CONFIG_H */

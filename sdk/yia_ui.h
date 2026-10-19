@@ -5,9 +5,9 @@
  * yiamusic 轻量 UI 节点库（SDK v17）
  *
  * 结构：
- *   yia_ui_desc（基类，放在每个派生 desc 的第一位）
+ *   yia_ui_desc_t（基类，放在每个派生 desc 的第一位）
  *     ├─ panel / label / button / image / custom
- *   yia_ui_node（基类，放在每个派生 node 的第一位）
+ *   yia_ui_node_t（基类，放在每个派生 node 的第一位）
  *     ├─ panel / label / button / image / custom
  *
  * 一个入口：yia_ui_create(ctx, &desc.base)
@@ -24,15 +24,15 @@
 
 #define YIA_UI_DESC_VERSION 1u
 
-typedef struct yia_ui_node yia_ui_node;
+typedef struct yia_ui_node_s yia_ui_node_t;
 
-typedef struct yia_ui_context
+typedef struct yia_ui_context_s
 {
-    const yia_host_api* api;
+    const yia_host_api_t* api;
     void* host;
-    yia_ui_node* pressed;
-    yia_ui_node* focused;
-} yia_ui_context;
+    yia_ui_node_t* pressed;
+    yia_ui_node_t* focused;
+} yia_ui_context_t;
 
 typedef enum yia_ui_type
 {
@@ -66,7 +66,7 @@ typedef enum yia_ui_prop
     YIA_UI_PROP_SCALE
 } yia_ui_prop;
 
-typedef struct yia_ui_anim
+typedef struct yia_ui_anim_s
 {
     int prop;
     float from;
@@ -75,12 +75,12 @@ typedef struct yia_ui_anim
     float duration;
     float delay;
     int ease;
-    struct yia_ui_anim* next;
-} yia_ui_anim;
+    struct yia_ui_anim_s* next;
+} yia_ui_anim_t;
 
 /* ---------- desc 继承 ---------- */
 
-typedef struct yia_ui_desc
+typedef struct yia_ui_desc_s
 {
     uint32_t size;      /* sizeof(具体 desc)，ABI 校验 */
     uint32_t version;   /* YIA_UI_DESC_VERSION */
@@ -88,70 +88,70 @@ typedef struct yia_ui_desc
     int z;
     uint32_t flags;     /* yia_ui_flags */
     float x, y, w, h;
-} yia_ui_desc;
+} yia_ui_desc_t;
 
-typedef struct yia_ui_panel_desc
+typedef struct yia_ui_panel_desc_s
 {
-    yia_ui_desc base;
+    yia_ui_desc_t base;
     float radius;
     float color[4];
     float border[4];
     int has_border;
-} yia_ui_panel_desc;
+} yia_ui_panel_desc_t;
 
-typedef struct yia_ui_label_desc
+typedef struct yia_ui_label_desc_s
 {
-    yia_ui_desc base;
+    yia_ui_desc_t base;
     const char* text;
     float size;
     float color[4];
-} yia_ui_label_desc;
+} yia_ui_label_desc_t;
 
-typedef struct yia_ui_button_desc
+typedef struct yia_ui_button_desc_s
 {
-    yia_ui_desc base;
+    yia_ui_desc_t base;
     const char* text;
     float size;
     float radius;
     float color[4];
     float hover[4];
     float text_color[4];
-    void (*on_click)(yia_ui_context* ctx, yia_ui_node* node, void* user);
+    void (*on_click)(yia_ui_context_t* ctx, yia_ui_node_t* node, void* user);
     void* user;
-} yia_ui_button_desc;
+} yia_ui_button_desc_t;
 
-typedef struct yia_ui_image_desc
+typedef struct yia_ui_image_desc_s
 {
-    yia_ui_desc base;
+    yia_ui_desc_t base;
     void* texture;
     float alpha;
-} yia_ui_image_desc;
+} yia_ui_image_desc_t;
 
-typedef void (*yia_ui_draw_fn)(yia_ui_context* ctx, yia_ui_node* node, void* user);
-typedef void (*yia_ui_click_fn)(yia_ui_context* ctx, yia_ui_node* node, void* user);
+typedef void (*yia_ui_draw_fn)(yia_ui_context_t* ctx, yia_ui_node_t* node, void* user);
+typedef void (*yia_ui_click_fn)(yia_ui_context_t* ctx, yia_ui_node_t* node, void* user);
 
-typedef struct yia_ui_custom_desc
+typedef struct yia_ui_custom_desc_s
 {
-    yia_ui_desc base;
+    yia_ui_desc_t base;
     yia_ui_draw_fn draw;
     yia_ui_click_fn click;
     void* user;
-    void (*free_user)(yia_ui_context* ctx, void* user);
-} yia_ui_custom_desc;
+    void (*free_user)(yia_ui_context_t* ctx, void* user);
+} yia_ui_custom_desc_t;
 
 /* ---------- node 继承 ---------- */
 
-typedef struct yia_ui_vtable
+typedef struct yia_ui_vtable_s
 {
-    void (*draw)(yia_ui_context* ctx, yia_ui_node* node);
-    int (*click)(yia_ui_context* ctx, yia_ui_node* node);
-    void (*free)(yia_ui_context* ctx, yia_ui_node* node);
-} yia_ui_vtable;
+    void (*draw)(yia_ui_context_t* ctx, yia_ui_node_t* node);
+    int (*click)(yia_ui_context_t* ctx, yia_ui_node_t* node);
+    void (*free)(yia_ui_context_t* ctx, yia_ui_node_t* node);
+} yia_ui_vtable_t;
 
-struct yia_ui_node
+struct yia_ui_node_s
 {
     int type;                 /* yia_ui_type */
-    const yia_ui_vtable* vt;
+    const yia_ui_vtable_t* vt;
 
     int z;
     int visible;
@@ -169,61 +169,61 @@ struct yia_ui_node
 
     void* click_user;
 
-    yia_ui_node* parent;
-    yia_ui_node* first_child;
-    yia_ui_node* next_sibling;
+    yia_ui_node_t* parent;
+    yia_ui_node_t* first_child;
+    yia_ui_node_t* next_sibling;
 
-    yia_ui_anim* anims;
+    yia_ui_anim_t* anims;
 };
 
-typedef struct yia_ui_panel_node
+typedef struct yia_ui_panel_node_s
 {
-    yia_ui_node base;
+    yia_ui_node_t base;
     float radius;
     float color[4];
     float border[4];
     int has_border;
-} yia_ui_panel_node;
+} yia_ui_panel_node_t;
 
-typedef struct yia_ui_label_node
+typedef struct yia_ui_label_node_s
 {
-    yia_ui_node base;
+    yia_ui_node_t base;
     char* text;
     float size;
     float color[4];
-} yia_ui_label_node;
+} yia_ui_label_node_t;
 
-typedef struct yia_ui_button_node
+typedef struct yia_ui_button_node_s
 {
-    yia_ui_node base;
+    yia_ui_node_t base;
     char* text;
     float size;
     float radius;
     float color[4];
     float hover[4];
     float text_color[4];
-    void (*on_click)(yia_ui_context* ctx, yia_ui_node* node, void* user);
-} yia_ui_button_node;
+    void (*on_click)(yia_ui_context_t* ctx, yia_ui_node_t* node, void* user);
+} yia_ui_button_node_t;
 
-typedef struct yia_ui_image_node
+typedef struct yia_ui_image_node_s
 {
-    yia_ui_node base;
+    yia_ui_node_t base;
     void* texture;
     float alpha;
-} yia_ui_image_node;
+} yia_ui_image_node_t;
 
-typedef struct yia_ui_custom_node
+typedef struct yia_ui_custom_node_s
 {
-    yia_ui_node base;
+    yia_ui_node_t base;
     yia_ui_draw_fn draw;
     yia_ui_click_fn click;
     void* user;
-    void (*free_user)(yia_ui_context* ctx, void* user);
-} yia_ui_custom_node;
+    void (*free_user)(yia_ui_context_t* ctx, void* user);
+} yia_ui_custom_node_t;
 
 /* ---------- 基础工具 ---------- */
 
-static inline char* yia_ui_strdup(yia_ui_context* ctx, const char* text)
+static inline char* yia_ui_strdup(yia_ui_context_t* ctx, const char* text)
 {
     if (ctx == NULL || ctx->api == NULL || ctx->api->alloc == NULL)
     {
@@ -242,19 +242,19 @@ static inline char* yia_ui_strdup(yia_ui_context* ctx, const char* text)
     return out;
 }
 
-static inline yia_ui_node* yia_ui_node_alloc(yia_ui_context* ctx, size_t size,
-                                             const yia_ui_desc* desc,
-                                             const yia_ui_vtable* vt)
+static inline yia_ui_node_t* yia_ui_node_alloc(yia_ui_context_t* ctx, size_t size,
+                                             const yia_ui_desc_t* desc,
+                                             const yia_ui_vtable_t* vt)
 {
     if (ctx == NULL || ctx->api == NULL || desc == NULL || vt == NULL)
     {
         return NULL;
     }
-    if (desc->version != YIA_UI_DESC_VERSION || desc->size < sizeof(yia_ui_desc))
+    if (desc->version != YIA_UI_DESC_VERSION || desc->size < sizeof(yia_ui_desc_t))
     {
         return NULL;
     }
-    yia_ui_node* n = (yia_ui_node*)ctx->api->alloc(ctx->host, size);
+    yia_ui_node_t* n = (yia_ui_node_t*)ctx->api->alloc(ctx->host, size);
     if (n == NULL)
     {
         return NULL;
@@ -275,23 +275,23 @@ static inline yia_ui_node* yia_ui_node_alloc(yia_ui_context* ctx, size_t size,
     return n;
 }
 
-static inline void yia_ui_destroy(yia_ui_context* ctx, yia_ui_node* node)
+static inline void yia_ui_destroy(yia_ui_context_t* ctx, yia_ui_node_t* node)
 {
     if (ctx == NULL || ctx->api == NULL || node == NULL)
     {
         return;
     }
-    yia_ui_node* child = node->first_child;
+    yia_ui_node_t* child = node->first_child;
     while (child != NULL)
     {
-        yia_ui_node* next = child->next_sibling;
+        yia_ui_node_t* next = child->next_sibling;
         yia_ui_destroy(ctx, child);
         child = next;
     }
-    yia_ui_anim* anim = node->anims;
+    yia_ui_anim_t* anim = node->anims;
     while (anim != NULL)
     {
-        yia_ui_anim* next = anim->next;
+        yia_ui_anim_t* next = anim->next;
         ctx->api->free_fn(ctx->host, anim);
         anim = next;
     }
@@ -302,7 +302,7 @@ static inline void yia_ui_destroy(yia_ui_context* ctx, yia_ui_node* node)
     ctx->api->free_fn(ctx->host, node);
 }
 
-static inline void yia_ui_add_child(yia_ui_node* parent, yia_ui_node* child)
+static inline void yia_ui_add_child(yia_ui_node_t* parent, yia_ui_node_t* child)
 {
     if (parent == NULL || child == NULL)
     {
@@ -315,7 +315,7 @@ static inline void yia_ui_add_child(yia_ui_node* parent, yia_ui_node* child)
         parent->first_child = child;
         return;
     }
-    yia_ui_node* last = parent->first_child;
+    yia_ui_node_t* last = parent->first_child;
     while (last->next_sibling != NULL)
     {
         last = last->next_sibling;
@@ -323,7 +323,7 @@ static inline void yia_ui_add_child(yia_ui_node* parent, yia_ui_node* child)
     last->next_sibling = child;
 }
 
-static inline void yia_ui_set_rect(yia_ui_node* node, float x, float y, float w, float h)
+static inline void yia_ui_set_rect(yia_ui_node_t* node, float x, float y, float w, float h)
 {
     if (node != NULL)
     {
@@ -334,12 +334,12 @@ static inline void yia_ui_set_rect(yia_ui_node* node, float x, float y, float w,
     }
 }
 
-static inline void yia_ui_set_visible(yia_ui_node* node, int visible)
+static inline void yia_ui_set_visible(yia_ui_node_t* node, int visible)
 {
     if (node != NULL) node->visible = visible ? 1 : 0;
 }
 
-static inline void yia_ui_set_disabled(yia_ui_node* node, int disabled)
+static inline void yia_ui_set_disabled(yia_ui_node_t* node, int disabled)
 {
     if (node != NULL) node->disabled = disabled ? 1 : 0;
 }
@@ -372,14 +372,14 @@ static inline float yia_ui_ease_apply(int ease, float t)
     }
 }
 
-static inline void yia_ui_animate(yia_ui_context* ctx, yia_ui_node* node, int prop,
+static inline void yia_ui_animate(yia_ui_context_t* ctx, yia_ui_node_t* node, int prop,
                                   float to, float duration, float delay, int ease)
 {
     if (ctx == NULL || node == NULL || ctx->api == NULL || duration <= 0.0f)
     {
         return;
     }
-    yia_ui_anim* a = (yia_ui_anim*)ctx->api->alloc(ctx->host, sizeof(yia_ui_anim));
+    yia_ui_anim_t* a = (yia_ui_anim_t*)ctx->api->alloc(ctx->host, sizeof(yia_ui_anim_t));
     if (a == NULL) return;
     memset(a, 0, sizeof(*a));
     a->prop = prop;
@@ -394,15 +394,15 @@ static inline void yia_ui_animate(yia_ui_context* ctx, yia_ui_node* node, int pr
     node->anims = a;
 }
 
-static inline void yia_ui_update(yia_ui_context* ctx, yia_ui_node* node, float dt)
+static inline void yia_ui_update(yia_ui_context_t* ctx, yia_ui_node_t* node, float dt)
 {
     if (node == NULL || dt <= 0.0f) return;
 
-    yia_ui_anim* a = node->anims;
-    yia_ui_anim* prev = NULL;
+    yia_ui_anim_t* a = node->anims;
+    yia_ui_anim_t* prev = NULL;
     while (a != NULL)
     {
-        yia_ui_anim* next = a->next;
+        yia_ui_anim_t* next = a->next;
         if (a->delay > 0.0f)
         {
             a->delay -= dt;
@@ -431,13 +431,13 @@ static inline void yia_ui_update(yia_ui_context* ctx, yia_ui_node* node, float d
         a = next;
     }
 
-    for (yia_ui_node* c = node->first_child; c != NULL; c = c->next_sibling)
+    for (yia_ui_node_t* c = node->first_child; c != NULL; c = c->next_sibling)
     {
         yia_ui_update(ctx, c, dt);
     }
 }
 
-static inline void yia_ui_show(yia_ui_context* ctx, yia_ui_node* node, int visible, int animated)
+static inline void yia_ui_show(yia_ui_context_t* ctx, yia_ui_node_t* node, int visible, int animated)
 {
     if (ctx == NULL || node == NULL) return;
     if (visible)
@@ -467,11 +467,11 @@ static inline void yia_ui_show(yia_ui_context* ctx, yia_ui_node* node, int visib
 
 /* ---------- 树绘制 ---------- */
 
-static inline yia_ui_node* yia_ui_next_child(yia_ui_node* parent, float min_z, float* out_z)
+static inline yia_ui_node_t* yia_ui_next_child(yia_ui_node_t* parent, float min_z, float* out_z)
 {
-    yia_ui_node* best = NULL;
+    yia_ui_node_t* best = NULL;
     float best_z = 1e9f;
-    for (yia_ui_node* c = parent->first_child; c != NULL; c = c->next_sibling)
+    for (yia_ui_node_t* c = parent->first_child; c != NULL; c = c->next_sibling)
     {
         if (c->visible && (float)c->z >= min_z && (float)c->z < best_z)
         {
@@ -483,7 +483,7 @@ static inline yia_ui_node* yia_ui_next_child(yia_ui_node* parent, float min_z, f
     return best;
 }
 
-static inline void yia_ui_draw_node(yia_ui_context* ctx, yia_ui_node* node)
+static inline void yia_ui_draw_node(yia_ui_context_t* ctx, yia_ui_node_t* node)
 {
     if (ctx == NULL || node == NULL || !node->visible) return;
 
@@ -505,21 +505,21 @@ static inline void yia_ui_draw_node(yia_ui_context* ctx, yia_ui_node* node)
     for (;;)
     {
         float z = 0.0f;
-        yia_ui_node* c = yia_ui_next_child(node, min_z, &z);
+        yia_ui_node_t* c = yia_ui_next_child(node, min_z, &z);
         if (c == NULL) break;
         yia_ui_draw_node(ctx, c);
         min_z = z + 0.0001f;
     }
 }
 
-static inline void yia_ui_draw(yia_ui_context* ctx, yia_ui_node* root)
+static inline void yia_ui_draw(yia_ui_context_t* ctx, yia_ui_node_t* root)
 {
     if (ctx == NULL || root == NULL) return;
     float min_z = -1e9f;
     for (;;)
     {
         float z = 0.0f;
-        yia_ui_node* c = yia_ui_next_child(root, min_z, &z);
+        yia_ui_node_t* c = yia_ui_next_child(root, min_z, &z);
         if (c == NULL) break;
         yia_ui_draw_node(ctx, c);
         min_z = z + 0.0001f;
@@ -528,21 +528,21 @@ static inline void yia_ui_draw(yia_ui_context* ctx, yia_ui_node* root)
 
 /* ---------- 命中 / 点击 / 焦点 ---------- */
 
-static inline int yia_ui_contains(const yia_ui_node* n, float x, float y)
+static inline int yia_ui_contains(const yia_ui_node_t* n, float x, float y)
 {
     return n != NULL && x >= n->x && x <= n->x + n->w &&
            y >= n->y && y <= n->y + n->h;
 }
 
-static inline yia_ui_node* yia_ui_hit_node(yia_ui_node* node, float x, float y)
+static inline yia_ui_node_t* yia_ui_hit_node(yia_ui_node_t* node, float x, float y)
 {
     if (node == NULL || !node->visible) return NULL;
 
-    yia_ui_node* best = NULL;
+    yia_ui_node_t* best = NULL;
     float best_z = -1e9f;
-    for (yia_ui_node* c = node->first_child; c != NULL; c = c->next_sibling)
+    for (yia_ui_node_t* c = node->first_child; c != NULL; c = c->next_sibling)
     {
-        yia_ui_node* hit = yia_ui_hit_node(c, x, y);
+        yia_ui_node_t* hit = yia_ui_hit_node(c, x, y);
         if (hit != NULL && (float)hit->z >= best_z)
         {
             best = hit;
@@ -553,12 +553,12 @@ static inline yia_ui_node* yia_ui_hit_node(yia_ui_node* node, float x, float y)
     return yia_ui_contains(node, x, y) ? node : NULL;
 }
 
-static inline yia_ui_node* yia_ui_hit(yia_ui_node* root, float x, float y)
+static inline yia_ui_node_t* yia_ui_hit(yia_ui_node_t* root, float x, float y)
 {
     return yia_ui_hit_node(root, x, y);
 }
 
-static inline int yia_ui_node_click(yia_ui_context* ctx, yia_ui_node* node)
+static inline int yia_ui_node_click(yia_ui_context_t* ctx, yia_ui_node_t* node)
 {
     if (node == NULL || node->disabled) return 0;
     if (node->vt != NULL && node->vt->click != NULL)
@@ -568,9 +568,9 @@ static inline int yia_ui_node_click(yia_ui_context* ctx, yia_ui_node* node)
     return 0;
 }
 
-static inline int yia_ui_click(yia_ui_context* ctx, yia_ui_node* root, float x, float y)
+static inline int yia_ui_click(yia_ui_context_t* ctx, yia_ui_node_t* root, float x, float y)
 {
-    yia_ui_node* hit = yia_ui_hit(root, x, y);
+    yia_ui_node_t* hit = yia_ui_hit(root, x, y);
     while (hit != NULL)
     {
         if (yia_ui_node_click(ctx, hit)) return 1;
@@ -579,7 +579,7 @@ static inline int yia_ui_click(yia_ui_context* ctx, yia_ui_node* root, float x, 
     return 0;
 }
 
-static inline int yia_ui_pointer(yia_ui_context* ctx, yia_ui_node* root,
+static inline int yia_ui_pointer(yia_ui_context_t* ctx, yia_ui_node_t* root,
                                  float x, float y, int pressed, int released)
 {
     if (ctx == NULL || root == NULL) return 0;
@@ -592,8 +592,8 @@ static inline int yia_ui_pointer(yia_ui_context* ctx, yia_ui_node* root,
     }
     if (released && ctx->pressed != NULL)
     {
-        yia_ui_node* was = ctx->pressed;
-        yia_ui_node* hit = yia_ui_hit(root, x, y);
+        yia_ui_node_t* was = ctx->pressed;
+        yia_ui_node_t* hit = yia_ui_hit(root, x, y);
         ctx->pressed = NULL;
         was->pressed = 0;
         if (hit == was && yia_ui_node_click(ctx, was)) return 1;
@@ -601,20 +601,20 @@ static inline int yia_ui_pointer(yia_ui_context* ctx, yia_ui_node* root,
     return 0;
 }
 
-static inline void yia_ui_collect_focus(yia_ui_node* node, yia_ui_node** out, int* count, int max)
+static inline void yia_ui_collect_focus(yia_ui_node_t* node, yia_ui_node_t** out, int* count, int max)
 {
     if (node == NULL || !node->visible || *count >= max) return;
     if (node->focusable) out[(*count)++] = node;
-    for (yia_ui_node* c = node->first_child; c != NULL; c = c->next_sibling)
+    for (yia_ui_node_t* c = node->first_child; c != NULL; c = c->next_sibling)
     {
         yia_ui_collect_focus(c, out, count, max);
     }
 }
 
-static inline yia_ui_node* yia_ui_focus_next(yia_ui_context* ctx, yia_ui_node* root, int dir)
+static inline yia_ui_node_t* yia_ui_focus_next(yia_ui_context_t* ctx, yia_ui_node_t* root, int dir)
 {
     if (ctx == NULL || root == NULL) return NULL;
-    yia_ui_node* list[64];
+    yia_ui_node_t* list[64];
     int count = 0;
     yia_ui_collect_focus(root, list, &count, 64);
     if (count == 0)
@@ -639,9 +639,9 @@ static inline yia_ui_node* yia_ui_focus_next(yia_ui_context* ctx, yia_ui_node* r
 
 /* ---------- vtable ---------- */
 
-static inline void yia_ui_panel_draw(yia_ui_context* ctx, yia_ui_node* node)
+static inline void yia_ui_panel_draw(yia_ui_context_t* ctx, yia_ui_node_t* node)
 {
-    yia_ui_panel_node* self = (yia_ui_panel_node*)node;
+    yia_ui_panel_node_t* self = (yia_ui_panel_node_t*)node;
     ctx->api->draw_rounded_rect(ctx->host, node->x, node->y, node->w, node->h,
                                 self->radius, self->color);
     if (self->has_border)
@@ -651,15 +651,15 @@ static inline void yia_ui_panel_draw(yia_ui_context* ctx, yia_ui_node* node)
     }
 }
 
-static inline void yia_ui_label_draw(yia_ui_context* ctx, yia_ui_node* node)
+static inline void yia_ui_label_draw(yia_ui_context_t* ctx, yia_ui_node_t* node)
 {
-    yia_ui_label_node* self = (yia_ui_label_node*)node;
+    yia_ui_label_node_t* self = (yia_ui_label_node_t*)node;
     ctx->api->draw_text(ctx->host, node->x, node->y, self->text, self->size, self->color);
 }
 
-static inline void yia_ui_button_draw(yia_ui_context* ctx, yia_ui_node* node)
+static inline void yia_ui_button_draw(yia_ui_context_t* ctx, yia_ui_node_t* node)
 {
-    yia_ui_button_node* self = (yia_ui_button_node*)node;
+    yia_ui_button_node_t* self = (yia_ui_button_node_t*)node;
 
     float mx = 0.0f, my = 0.0f;
     int inside = 0;
@@ -690,9 +690,9 @@ static inline void yia_ui_button_draw(yia_ui_context* ctx, yia_ui_node* node)
     }
 }
 
-static inline void yia_ui_image_draw(yia_ui_context* ctx, yia_ui_node* node)
+static inline void yia_ui_image_draw(yia_ui_context_t* ctx, yia_ui_node_t* node)
 {
-    yia_ui_image_node* self = (yia_ui_image_node*)node;
+    yia_ui_image_node_t* self = (yia_ui_image_node_t*)node;
     if (self->texture != NULL)
     {
         ctx->api->draw_texture(ctx->host, self->texture, node->x, node->y,
@@ -700,15 +700,15 @@ static inline void yia_ui_image_draw(yia_ui_context* ctx, yia_ui_node* node)
     }
 }
 
-static inline void yia_ui_custom_draw(yia_ui_context* ctx, yia_ui_node* node)
+static inline void yia_ui_custom_draw(yia_ui_context_t* ctx, yia_ui_node_t* node)
 {
-    yia_ui_custom_node* self = (yia_ui_custom_node*)node;
+    yia_ui_custom_node_t* self = (yia_ui_custom_node_t*)node;
     if (self->draw != NULL) self->draw(ctx, node, self->user);
 }
 
-static inline int yia_ui_button_click(yia_ui_context* ctx, yia_ui_node* node)
+static inline int yia_ui_button_click(yia_ui_context_t* ctx, yia_ui_node_t* node)
 {
-    yia_ui_button_node* self = (yia_ui_button_node*)node;
+    yia_ui_button_node_t* self = (yia_ui_button_node_t*)node;
     if (self->on_click != NULL)
     {
         self->on_click(ctx, node, node->click_user);
@@ -717,9 +717,9 @@ static inline int yia_ui_button_click(yia_ui_context* ctx, yia_ui_node* node)
     return 0;
 }
 
-static inline int yia_ui_custom_click(yia_ui_context* ctx, yia_ui_node* node)
+static inline int yia_ui_custom_click(yia_ui_context_t* ctx, yia_ui_node_t* node)
 {
-    yia_ui_custom_node* self = (yia_ui_custom_node*)node;
+    yia_ui_custom_node_t* self = (yia_ui_custom_node_t*)node;
     if (self->click != NULL)
     {
         self->click(ctx, node, self->user);
@@ -728,45 +728,45 @@ static inline int yia_ui_custom_click(yia_ui_context* ctx, yia_ui_node* node)
     return 0;
 }
 
-static inline void yia_ui_panel_free(yia_ui_context* ctx, yia_ui_node* node)
+static inline void yia_ui_panel_free(yia_ui_context_t* ctx, yia_ui_node_t* node)
 {
     (void)ctx;
     (void)node;
 }
 
-static inline void yia_ui_label_free(yia_ui_context* ctx, yia_ui_node* node)
+static inline void yia_ui_label_free(yia_ui_context_t* ctx, yia_ui_node_t* node)
 {
-    yia_ui_label_node* self = (yia_ui_label_node*)node;
+    yia_ui_label_node_t* self = (yia_ui_label_node_t*)node;
     if (self->text != NULL) ctx->api->free_fn(ctx->host, self->text);
 }
 
-static inline void yia_ui_button_free(yia_ui_context* ctx, yia_ui_node* node)
+static inline void yia_ui_button_free(yia_ui_context_t* ctx, yia_ui_node_t* node)
 {
-    yia_ui_button_node* self = (yia_ui_button_node*)node;
+    yia_ui_button_node_t* self = (yia_ui_button_node_t*)node;
     if (self->text != NULL) ctx->api->free_fn(ctx->host, self->text);
 }
 
-static inline void yia_ui_image_free(yia_ui_context* ctx, yia_ui_node* node)
+static inline void yia_ui_image_free(yia_ui_context_t* ctx, yia_ui_node_t* node)
 {
     (void)ctx;
     (void)node;
 }
 
-static inline void yia_ui_custom_free(yia_ui_context* ctx, yia_ui_node* node)
+static inline void yia_ui_custom_free(yia_ui_context_t* ctx, yia_ui_node_t* node)
 {
-    yia_ui_custom_node* self = (yia_ui_custom_node*)node;
+    yia_ui_custom_node_t* self = (yia_ui_custom_node_t*)node;
     if (self->free_user != NULL) self->free_user(ctx, self->user);
 }
 
-static const yia_ui_vtable yia_ui_panel_vt = { yia_ui_panel_draw, NULL, yia_ui_panel_free };
-static const yia_ui_vtable yia_ui_label_vt = { yia_ui_label_draw, NULL, yia_ui_label_free };
-static const yia_ui_vtable yia_ui_button_vt = { yia_ui_button_draw, yia_ui_button_click, yia_ui_button_free };
-static const yia_ui_vtable yia_ui_image_vt = { yia_ui_image_draw, NULL, yia_ui_image_free };
-static const yia_ui_vtable yia_ui_custom_vt = { yia_ui_custom_draw, yia_ui_custom_click, yia_ui_custom_free };
+static const yia_ui_vtable_t yia_ui_panel_vt = { yia_ui_panel_draw, NULL, yia_ui_panel_free };
+static const yia_ui_vtable_t yia_ui_label_vt = { yia_ui_label_draw, NULL, yia_ui_label_free };
+static const yia_ui_vtable_t yia_ui_button_vt = { yia_ui_button_draw, yia_ui_button_click, yia_ui_button_free };
+static const yia_ui_vtable_t yia_ui_image_vt = { yia_ui_image_draw, NULL, yia_ui_image_free };
+static const yia_ui_vtable_t yia_ui_custom_vt = { yia_ui_custom_draw, yia_ui_custom_click, yia_ui_custom_free };
 
 /* ---------- 统一 create ---------- */
 
-static inline yia_ui_node* yia_ui_create(yia_ui_context* ctx, const yia_ui_desc* desc)
+static inline yia_ui_node_t* yia_ui_create(yia_ui_context_t* ctx, const yia_ui_desc_t* desc)
 {
     if (ctx == NULL || desc == NULL) return NULL;
 
@@ -774,9 +774,9 @@ static inline yia_ui_node* yia_ui_create(yia_ui_context* ctx, const yia_ui_desc*
     {
     case YIA_UI_PANEL:
     {
-        if (desc->size < sizeof(yia_ui_panel_desc)) return NULL;
-        const yia_ui_panel_desc* d = (const yia_ui_panel_desc*)desc;
-        yia_ui_panel_node* n = (yia_ui_panel_node*)yia_ui_node_alloc(
+        if (desc->size < sizeof(yia_ui_panel_desc_t)) return NULL;
+        const yia_ui_panel_desc_t* d = (const yia_ui_panel_desc_t*)desc;
+        yia_ui_panel_node_t* n = (yia_ui_panel_node_t*)yia_ui_node_alloc(
             ctx, sizeof(*n), desc, &yia_ui_panel_vt);
         if (n == NULL) return NULL;
         n->radius = d->radius;
@@ -787,9 +787,9 @@ static inline yia_ui_node* yia_ui_create(yia_ui_context* ctx, const yia_ui_desc*
     }
     case YIA_UI_LABEL:
     {
-        if (desc->size < sizeof(yia_ui_label_desc)) return NULL;
-        const yia_ui_label_desc* d = (const yia_ui_label_desc*)desc;
-        yia_ui_label_node* n = (yia_ui_label_node*)yia_ui_node_alloc(
+        if (desc->size < sizeof(yia_ui_label_desc_t)) return NULL;
+        const yia_ui_label_desc_t* d = (const yia_ui_label_desc_t*)desc;
+        yia_ui_label_node_t* n = (yia_ui_label_node_t*)yia_ui_node_alloc(
             ctx, sizeof(*n), desc, &yia_ui_label_vt);
         if (n == NULL) return NULL;
         n->text = yia_ui_strdup(ctx, d->text);
@@ -799,9 +799,9 @@ static inline yia_ui_node* yia_ui_create(yia_ui_context* ctx, const yia_ui_desc*
     }
     case YIA_UI_BUTTON:
     {
-        if (desc->size < sizeof(yia_ui_button_desc)) return NULL;
-        const yia_ui_button_desc* d = (const yia_ui_button_desc*)desc;
-        yia_ui_button_node* n = (yia_ui_button_node*)yia_ui_node_alloc(
+        if (desc->size < sizeof(yia_ui_button_desc_t)) return NULL;
+        const yia_ui_button_desc_t* d = (const yia_ui_button_desc_t*)desc;
+        yia_ui_button_node_t* n = (yia_ui_button_node_t*)yia_ui_node_alloc(
             ctx, sizeof(*n), desc, &yia_ui_button_vt);
         if (n == NULL) return NULL;
         n->text = yia_ui_strdup(ctx, d->text);
@@ -817,9 +817,9 @@ static inline yia_ui_node* yia_ui_create(yia_ui_context* ctx, const yia_ui_desc*
     }
     case YIA_UI_IMAGE:
     {
-        if (desc->size < sizeof(yia_ui_image_desc)) return NULL;
-        const yia_ui_image_desc* d = (const yia_ui_image_desc*)desc;
-        yia_ui_image_node* n = (yia_ui_image_node*)yia_ui_node_alloc(
+        if (desc->size < sizeof(yia_ui_image_desc_t)) return NULL;
+        const yia_ui_image_desc_t* d = (const yia_ui_image_desc_t*)desc;
+        yia_ui_image_node_t* n = (yia_ui_image_node_t*)yia_ui_node_alloc(
             ctx, sizeof(*n), desc, &yia_ui_image_vt);
         if (n == NULL) return NULL;
         n->texture = d->texture;
@@ -828,9 +828,9 @@ static inline yia_ui_node* yia_ui_create(yia_ui_context* ctx, const yia_ui_desc*
     }
     case YIA_UI_CUSTOM:
     {
-        if (desc->size < sizeof(yia_ui_custom_desc)) return NULL;
-        const yia_ui_custom_desc* d = (const yia_ui_custom_desc*)desc;
-        yia_ui_custom_node* n = (yia_ui_custom_node*)yia_ui_node_alloc(
+        if (desc->size < sizeof(yia_ui_custom_desc_t)) return NULL;
+        const yia_ui_custom_desc_t* d = (const yia_ui_custom_desc_t*)desc;
+        yia_ui_custom_node_t* n = (yia_ui_custom_node_t*)yia_ui_node_alloc(
             ctx, sizeof(*n), desc, &yia_ui_custom_vt);
         if (n == NULL) return NULL;
         n->draw = d->draw;
