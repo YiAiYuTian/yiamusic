@@ -1,4 +1,4 @@
-#include "render/render_text.h"
+﻿#include "render/render_text.h"
 #include "utils/logger.h"
 #include "utils/memory.h"
 #include "render/render_gpu.h"
@@ -13,7 +13,7 @@
 #define YIA_ATLAS_DYNAMIC_PAGES   4     /* 动态字形页（滚动歌词），满时淘汰最旧动态页 */
 #define YIA_ATLAS_PAGE_COUNT      (YIA_ATLAS_STATIC_PAGES + YIA_ATLAS_DYNAMIC_PAGES)
 #define YIA_GLYPH_TABLE_SIZE      16384 /* 2 的幂，开放寻址 */
-#define YIA_ATLAS_PADDING         2   /* 字形四周透明边，避免线性采样/旧页残留渗色 */
+#define YIA_ATLAS_PADDING         3   /* 字形四周透明边，避免线性采样/旧页残留渗色 */
 
 struct glyph_entry_s
 {
@@ -686,6 +686,14 @@ struct text_context_s* render_text_create(SDL_GPUDevice* device, const char* fon
             TTF_CloseFont(fallback);
             SDL_free(data);
         }
+    }
+
+    /* 中文小字号在 NORMAL 网格拟合下容易丢失 1px 笔画（如“外”的左上角）；
+       LIGHT 保留更多灰阶细节，代价是极少数像素略软。 */
+    TTF_SetFontHinting(context->font, TTF_HINTING_LIGHT);
+    for (int i = 0; i < context->fallback_count; i++)
+    {
+        TTF_SetFontHinting(context->fallback_fonts[i], TTF_HINTING_LIGHT);
     }
 
     LOG_INFO("render_text: 使用字体（SDL3_ttf，字形级回退 %d 个）", context->fallback_count);

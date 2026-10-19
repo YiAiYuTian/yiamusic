@@ -1092,7 +1092,7 @@ static int host_ui_tabs(void* host, uint64_t id, float x, float y, float w, floa
         }
         SDL_FColor color = (i == selected) ? widget_text_primary() : widget_text_secondary();
         widget_draw_label(app, segment_x, y, segment_w, h, labels[i],
-                          (float)app->config.font_size_list * s * 0.95f, color);
+                          (float)app->config.font_size_list * s, color);
     }
     return clicked;
 }
