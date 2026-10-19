@@ -72,7 +72,7 @@ int ui_lyrics_fx_current(void)
 
 void ui_lyrics_fx_set(int fx)
 {
-    if (fx < 0 || fx > 1)
+    if (fx < 0 || fx > 5)
     {
         return;
     }
@@ -2507,6 +2507,7 @@ static unsigned int lyric_hash(unsigned int line, unsigned int word,
 }
 
 /* 增强 LRC：plain=逐词点亮；scatter=逐字随机位置弹出 */
+/* 增强 LRC：0 plain / 1 scatter / 2 glitch / 3 typewriter / 4 wave / 5 ink */
 static void draw_karaoke_words(int line_index, float draw_x, float y,
                                float size, float alpha)
 {
@@ -2525,9 +2526,11 @@ static void draw_karaoke_words(int line_index, float draw_x, float y,
     float accent[4];
     float upcoming[4];
     float shadow[4];
+    float split[4];
     ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, alpha * 0.95f, accent);
     ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, alpha * 0.38f, upcoming);
     ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, alpha * 0.18f, shadow);
+    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT_2, alpha * 0.55f, split);
 
     for (int w = 0; w < word_count; w++)
     {
@@ -2572,10 +2575,40 @@ static void draw_karaoke_words(int line_index, float draw_x, float y,
             double char_time = word_time +
                                (next_time - word_time) * (double)c / (double)char_count;
             double age = position - char_time;
+            int played = age >= -0.01;
+            float t = (float)(age > 0.0 ? age : 0.0);
 
-            if (g_lyrics_fx == 1 && age >= -0.01)
+            if (g_lyrics_fx == 3)
             {
-                float t = (float)(age > 0.0 ? age : 0.0);
+                /* 打字机：未到时间完全不画，到点直接出现 */
+                if (!played)
+                {
+                    char_x += glyph_w;
+                    p += bytes;
+                    continue;
+                }
+                float ca[4] = { accent[0], accent[1], accent[2], alpha };
+                api->draw_text(host, char_x, y, glyph, size, ca);
+                if (t < 0.10f)
+                {
+                    float block[4] = { accent[0], accent[1], accent[2], alpha * 0.8f };
+                    api->draw_quad(host, char_x + glyph_w, y + 2.0f,
+                                   2.0f, size - 4.0f, block);
+                }
+            }
+            else if (g_lyrics_fx == 4)
+            {
+                /* 波浪：整行字按播放时间做正弦上下位移 */
+                float phase = (float)(position * 2.8) + (float)c * 0.55f +
+                              (float)w * 0.42f;
+                float oy = sinf(phase) * 4.5f;
+                float ca[4] = { upcoming[0], upcoming[1], upcoming[2],
+                                played ? alpha * 0.95f : alpha * 0.38f };
+                api->draw_text(host, char_x, y + oy, glyph, size, ca);
+            }
+            else if (g_lyrics_fx == 1 && played)
+            {
+                /* 随机逐字弹出 */
                 float p01 = t < 0.40f ? t / 0.40f : 1.0f;
                 float ease = 1.0f - powf(1.0f - p01, 3.0f);
                 unsigned int h = lyric_hash((unsigned)line_index, (unsigned)w, (unsigned)c);
@@ -2589,6 +2622,29 @@ static void draw_karaoke_words(int line_index, float draw_x, float y,
                 float cs[4] = { shadow[0], shadow[1], shadow[2], alpha * 0.20f * ease };
                 api->draw_text(host, gx + 1.0f, gy + 1.0f, glyph, size * scale, cs);
                 api->draw_text(host, gx, gy, glyph, size * scale, ca);
+            }
+            else if (g_lyrics_fx == 2 && played)
+            {
+                /* 故障：横向抖动 + 红蓝分离 */
+                unsigned int h = lyric_hash((unsigned)line_index, (unsigned)w, (unsigned)c) ^
+                                 (unsigned int)(g_ui_frame_time * 18.0);
+                float jitter = ((float)(h & 0xFF) / 255.0f - 0.5f) * 5.0f;
+                float ca[4] = { accent[0], accent[1], accent[2], alpha * 0.95f };
+                api->draw_text(host, char_x + jitter - 2.0f, y, glyph, size, split);
+                api->draw_text(host, char_x + jitter + 2.0f, y, glyph, size, split);
+                api->draw_text(host, char_x + jitter, y, glyph, size, ca);
+            }
+            else if (g_lyrics_fx == 5 && played)
+            {
+                /* 墨滴：先扩散淡墨圆，再让字淡入落定 */
+                float p01 = t < 0.55f ? t / 0.55f : 1.0f;
+                float ease = 1.0f - powf(1.0f - p01, 3.0f);
+                float halo[4] = { accent[0], accent[1], accent[2], alpha * 0.14f * ease };
+                api->draw_circle(host, char_x + glyph_w * 0.5f, y + size * 0.50f,
+                                 (4.0f + 12.0f * ease) * (size / 32.0f), halo);
+                float ca[4] = { accent[0], accent[1], accent[2], alpha * ease };
+                api->draw_text(host, char_x, y + (1.0f - ease) * 3.0f,
+                               glyph, size, ca);
             }
             else
             {
@@ -2694,9 +2750,12 @@ static void draw_lyrics(const yia_track_info_t* track)
         if (i == center_line && api->get_lyrics_word_count != NULL &&
             api->get_lyrics_word_count(host, i) > 0)
         {
-            float dim[4];
-            ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, alpha * 0.42f, dim);
-            api->line_layout_draw(host, slot->layout, draw_x, y, scale, dim);
+            if (g_lyrics_fx != 3 && g_lyrics_fx != 4)
+            {
+                float dim[4];
+                ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, alpha * 0.42f, dim);
+                api->line_layout_draw(host, slot->layout, draw_x, y, scale, dim);
+            }
             draw_karaoke_words(i, draw_x, y, size, alpha);
         }
         else
@@ -3779,7 +3838,7 @@ static void* create(const yia_host_api_t* host_api, void* host_ptr, uint32_t hos
         if (fx != NULL)
         {
             g_lyrics_fx = SDL_atoi(fx);
-            if (g_lyrics_fx < 0 || g_lyrics_fx > 1)
+            if (g_lyrics_fx < 0 || g_lyrics_fx > 5)
             {
                 g_lyrics_fx = 1;
             }

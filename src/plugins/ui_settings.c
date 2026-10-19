@@ -51,7 +51,7 @@ void ui_settings_draw(void* host, const yia_host_api_t* api, const ui_layout_t* 
     {
         (*tab) = 0;
     }
-    int panel_rows = ((*tab) == 0) ? 7 : (((*tab) == 1) ? 7 : (((*tab) == 3) ? 7 : (((*tab) == 4) ? 2 : 6)));
+    int panel_rows = ((*tab) == 0) ? 7 : (((*tab) == 1) ? 7 : (((*tab) == 3) ? 7 : (((*tab) == 4) ? 6 : 6)));
     float w = 620.0f * s;
     float h = 100.0f * s + (float)panel_rows * layout->panel_row_h + 24.0f * s;
     float x = ((float)layout->width - w) * 0.5f;
@@ -177,12 +177,13 @@ void ui_settings_draw(void* host, const yia_host_api_t* api, const ui_layout_t* 
     }
     else if ((*tab) == 4)
     {
-        static const char* const keys[2] =
+        static const char* const keys[6] =
         {
-            "lyrics_fx_plain", "lyrics_fx_scatter"
+            "lyrics_fx_plain", "lyrics_fx_scatter", "lyrics_fx_glitch",
+            "lyrics_fx_typewriter", "lyrics_fx_wave", "lyrics_fx_ink"
         };
         int current = ui_lyrics_fx_current();
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < 6; i++)
         {
             char label_text[96];
             snprintf(label_text, sizeof(label_text), "%s %s",
