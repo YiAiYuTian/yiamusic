@@ -62,7 +62,6 @@ void config_set_defaults(struct app_config_s* config)
     config->font_size_list = 16;
 
     config->toast_lifetime_ms = 2200;
-    config->ui_idle_timeout_ms = 2600;
     config->plugins_enabled = 1;
     config->builtin_ui = 1;
     config->builtin_background = 1;

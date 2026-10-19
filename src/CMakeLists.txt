@@ -77,7 +77,6 @@ target_include_directories(yiacore PRIVATE
     "${PROJECT_SOURCE_DIR}/sdk"
     "${YIA_GEN_INCLUDE}")
 target_compile_definitions(yiacore PRIVATE YIA_LOGGER_BUILD)
-target_compile_definitions(yiacore PRIVATE YIA_CORE_BUILD)
 set_target_properties(yiacore PROPERTIES
     POSITION_INDEPENDENT_CODE ON
     C_VISIBILITY_PRESET hidden)

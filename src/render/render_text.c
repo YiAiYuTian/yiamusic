@@ -1,4 +1,4 @@
-﻿#include "render/render_text.h"
+#include "render/render_text.h"
 #include "utils/logger.h"
 #include "utils/memory.h"
 #include "render/render_gpu.h"
@@ -68,7 +68,6 @@ struct text_context_s
     /* 当前 FreeType 像素尺寸与该尺寸的行高 */
     Uint32 current_size;
     float current_ascender;
-    float current_descender;
 
     struct glyph_entry_s glyphs[YIA_GLYPH_TABLE_SIZE];
     int glyph_count;
@@ -405,7 +404,6 @@ static int set_face_size(struct text_context_s* context, Uint32 size)
     }
     context->current_size = size;
     context->current_ascender = (float)TTF_GetFontAscent(context->font);
-    context->current_descender = (float)TTF_GetFontDescent(context->font);
     return 0;
 }
 

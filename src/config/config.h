@@ -83,7 +83,6 @@ struct app_config_s
     int font_size_list;
 
     int toast_lifetime_ms;
-    int ui_idle_timeout_ms;
     int plugins_enabled;            /* 是否扫描 plugins/ 目录 */
     int builtin_ui;                 /* 内置界面（关=仅插件 on_draw 绘制界面） */
     int builtin_background;         /* 内置背景（关=纯黑 clear，插件 on_background 接管） */
