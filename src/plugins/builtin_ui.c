@@ -4,6 +4,7 @@
 #include "yia_ui.h"
 #include <SDL3/SDL.h>
 #include "ui_theme.h"
+#include "ui_backdrop.h"
 #include "ui_layout.h"
 #include "ui_draw.h"
 #include "ui_panels.h"
@@ -69,15 +70,15 @@ static void* host = NULL;
 /* ---------- 布局令牌（几何全部来自 ui_layout_t；本文件只读结果） ---------- */
 static ui_layout_t g_layout;
 
-/* ---------- UI 状态组件（UIState：淡入动画 / 帧间隔 内聚） ---------- */
-typedef struct
+/* ---------- UI 状态组件（ui_state_t：淡入动画 / 帧间隔 内聚） ---------- */
+typedef struct ui_state_s
 {
     float  bar_alpha;            /* 底部栏淡入淡出进度 */
     int    bar_hovered;          /* 鼠标位于进度交互区 */
     double last_frame_time;      /* 上一帧宿主时间（帧间隔用） */
-} UIState;
+} ui_state_t;
 
-static UIState g_ui;
+static ui_state_t g_ui;
 
 #define UI_SCALE          (g_layout.scale)
 #define UI_ROW_H          (g_layout.row_h)
@@ -95,8 +96,8 @@ struct lyrics_slot_s
     char text[512];
     float max_width;
 };
-/* ---------- 歌词组件（LyricsView：滚动动画 + 槽位 + 布局缓存内聚） ---------- */
-typedef struct
+/* ---------- 歌词组件（lyrics_view_t：滚动动画 + 槽位 + 布局缓存内聚） ---------- */
+typedef struct lyrics_view_s
 {
     float scroll;                 /* 当前滚动偏移 */
     float scroll_start, scroll_target, scroll_t;   /* 滚动动画（缓动插值） */
@@ -104,9 +105,9 @@ typedef struct
     float fade;
     int   current;                /* 当前歌词行索引 */
     struct lyrics_slot_s slots[7];  /* center-3..center+3 槽位布局缓存 */
-} LyricsView;
+} lyrics_view_t;
 
-static LyricsView g_lyrics;
+static lyrics_view_t g_lyrics;
 
 #define LYRICS_SCROLL       (g_lyrics.scroll)
 #define LYRICS_SCROLL_START (g_lyrics.scroll_start)
@@ -117,24 +118,24 @@ static LyricsView g_lyrics;
 #define LYRICS_CURRENT      (g_lyrics.current)
 #define LYRICS_SLOTS        (g_lyrics.slots)
 
-/* ---------- 频谱组件（SpectrumView：回调写入副本 + 风格切换） ---------- */
-typedef struct
+/* ---------- 频谱组件（spectrum_view_t：回调写入副本 + 风格切换） ---------- */
+typedef struct spectrum_view_s
 {
     float bars[256];       /* on_spectrum 写入的副本 */
     float peaks[256];
     int   count;
     float energy;
-} SpectrumView;
+} spectrum_view_t;
 
-static SpectrumView g_spectrum;
+static spectrum_view_t g_spectrum;
 
 #define SPECTRUM_BARS       (g_spectrum.bars)
 #define SPECTRUM_PEAKS      (g_spectrum.peaks)
 #define SPECTRUM_COUNT      (g_spectrum.count)
 #define SPECTRUM_ENERGY     (g_spectrum.energy)
 
-/* ---------- 列表组件（PlaylistView：面板几何 + 滚动 + 滑入动画 + 行缓存） ---------- */
-typedef struct
+/* ---------- 列表组件（playlist_view_t：面板几何 + 滚动 + 滑入动画 + 行缓存） ---------- */
+typedef struct playlist_view_s
 {
     float panel_x, panel_y, panel_w, panel_h;   /* 面板几何（含滑入动画偏移） */
     float content_y;                            /* 内容区起始 Y */
@@ -149,9 +150,9 @@ typedef struct
     int   track_count;                         /* 帧首快照，绘制多处共用 */
     int   duration_track_count;                /* 总时长缓存的曲目数（变化才重算） */
     float total_duration;                      /* 列表总时长（秒） */
-} PlaylistView;
+} playlist_view_t;
 
-static PlaylistView g_list;
+static playlist_view_t g_list;
 
 #define LIST_PANEL_X       (g_list.panel_x)
 #define LIST_PANEL_Y       (g_list.panel_y)
@@ -1389,7 +1390,7 @@ static int on_key(void* userdata, int key, int scancode, int mod, int repeat)
    now 不变会导致快照不刷新（点击/悬停/几何失效），单调时钟每帧必变。
    既消除分散的全局可变状态，也保证任何入口（含先于 on_draw 的频谱/背景）
    首次访问即拿到真实值——不会读到 0 尺寸。 */
-typedef struct
+typedef struct ui_frame_s
 {
     double now;             /* 当前播放位置（节流时钟，如拖动 seek 节流） */
     int    win_w, win_h;    /* 窗口尺寸 */
@@ -1399,13 +1400,13 @@ typedef struct
     int    mouse_left;
     int    mouse_pressed;
     int    mouse_released;
-} UIFrame;
+} ui_frame_t;
 
-static UIFrame g_frame;
+static ui_frame_t g_frame;
 static unsigned long long g_frame_seq;        /* on_draw 帧序号（update_frame_common 帧首递增） */
 static unsigned long long g_frame_seq_snap;   /* 已执行快照的帧序号 */
 
-static const UIFrame* ui_frame(void)
+static const ui_frame_t* ui_frame(void)
 {
     /* 快照以帧序号为刷新标识：每帧恰好刷新一次，帧内所有访问复用同一快照。
        不能用 QPC/tick：微秒粒度在同一帧内（~4ms）也变化，导致帧内第二次访问
@@ -1438,7 +1439,7 @@ static const UIFrame* ui_frame(void)
 #define MOUSE_RELEASED  (ui_frame()->mouse_released)
 
 /* ---------- 播放栏组件（Component：几何 + 交互 + 标签缓存内聚） ---------- */
-typedef struct
+typedef struct play_bar_s
 {
     float x, y, w;           /* 几何 */
     int   dragging;
@@ -1451,9 +1452,9 @@ typedef struct
     float mode_label_w;
     float mode_label_scale;
     int   mode_cached;
-} PlayBar;
+} play_bar_t;
 
-static PlayBar g_pbar;
+static play_bar_t g_pbar;
 
 #define PBAR_X            (g_pbar.x)
 #define PBAR_Y            (g_pbar.y)
@@ -1504,7 +1505,7 @@ static float display_ratio(void)
     return ratio;
 }
 
-/* ---------- 鼠标交互（立即模式；输入状态见 UIFrame 快照） ---------- */
+/* ---------- 鼠标交互（立即模式；输入状态见 ui_frame_t 快照） ---------- */
 
 static int point_in(float x, float y, float w, float h)
 {
@@ -1599,7 +1600,7 @@ static void draw_centered_text_api(const char* text, float center_x, float y,
     api->draw_quad(host, center_x + max_width * 0.5f - mask_w + 2.0f, y - 4.0f * UI_SCALE, mask_w, size + 8.0f * UI_SCALE, edge);
 }
 
-/* ---------- 底部栏（拆分为职责单一的子绘制；几何/缓存经 PlayBar 组件宏） ---------- */
+/* ---------- 底部栏（拆分为职责单一的子绘制；几何/缓存经 play_bar_t 组件宏） ---------- */
 
 /* 曲目标题与艺术家（跑马灯居中；列表面板打开时由调用方跳过） */
 static void draw_track_header(const yia_track_info_t* track)
@@ -1687,7 +1688,7 @@ static void draw_progress_track(void)
     api->draw_circle(host, PBAR_X + fill_w, PBAR_Y, thumb_radius * 0.55f, thumb);
 }
 
-/* 两端时间 + 播放模式标签（字符串/缩放变化才重测，缓存内聚于 PlayBar） */
+/* 两端时间 + 播放模式标签（字符串/缩放变化才重测，缓存内聚于 play_bar_t） */
 static void draw_time_and_mode(void)
 {
     float time_rgba[4];
@@ -2965,7 +2966,7 @@ static void update_bottom_bar_hover(double time, float window_h, float ft)
     }
 }
 
-/* 列表面板：滚轮 + 滑入动画 + 几何 + 悬停/点击 + 滚动限位（PlaylistView 内聚） */
+/* 列表面板：滚轮 + 滑入动画 + 几何 + 悬停/点击 + 滚动限位（playlist_view_t 内聚） */
 static void update_playlist_panel(float ft, float window_w, float window_h)
 {
     (void)window_h;   /* 面板几何统一由 ui_layout_t 提供（按窗口尺寸每帧重算） */
@@ -3197,7 +3198,7 @@ static void update_playlist_panel(float ft, float window_w, float window_h)
     }
 }
 
-/* 歌词动画：行定位 + 字形预热 + 滚动缓动 + 淡入（LyricsView 内聚） */
+/* 歌词动画：行定位 + 字形预热 + 滚动缓动 + 淡入（lyrics_view_t 内聚） */
 static void update_lyrics_animation(float ft)
 {
     int lyrics_count = api->get_lyrics_line_count(host);
@@ -3280,115 +3281,10 @@ static void draw_album_placeholder(void)
 /* 绘制编排（只做调度；各视图几何/缓存走组件宏） */
 /* ---------- UI 节点回调（顶层界面） ---------- */
 
-/* 主题背景特效：low-alpha 水墨/青瓷/暮山/梅影，绘制在 visual 之下 */
-static void backdrop_ink(float w, float h, float s)
-{
-    float c[4];
-    for (int i = 0; i < 9; i++)
-    {
-        float cx = -70.0f * s + (float)i * 38.0f * s + sinf((float)i * 1.3f) * 26.0f * s
-                   + sinf((float)g_ui_frame_time * 0.12f + (float)i) * 10.0f * s;
-        float cy = -50.0f * s + (float)i * 20.0f * s;
-        ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, 0.018f, c);
-        api->draw_circle(host, cx, cy, (150.0f - (float)i * 8.0f) * s, c);
-    }
-    for (int i = 0; i < 6; i++)
-    {
-        float cx = w + 40.0f * s - (float)i * 30.0f * s;
-        float cy = h - 30.0f * s - (float)i * 22.0f * s;
-        ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, 0.014f, c);
-        api->draw_circle(host, cx, cy, (120.0f + (float)i * 6.0f) * s, c);
-    }
-    ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, 0.035f, c);
-    api->draw_line(host, w * 0.52f, h * 0.18f, w * 0.92f, h * 0.30f, 22.0f * s, c);
-    api->draw_line(host, w * 0.60f, h * 0.22f, w * 0.96f, h * 0.36f, 7.0f * s, c);
-    api->draw_line(host, w * 0.70f, h * 0.12f, w * 0.98f, h * 0.20f, 3.0f * s, c);
-    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.16f, c);
-    api->draw_rounded_rect(host, w - 78.0f * s, h - 96.0f * s, 34.0f * s, 34.0f * s, 4.0f * s, c);
-}
-
-static void backdrop_celadon(float w, float h, float s)
-{
-    float c[4];
-    for (int i = 0; i < 5; i++)
-    {
-        ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.025f, c);
-        api->draw_ring_arc(host, w - 40.0f * s, h - 30.0f * s,
-                            (90.0f + (float)i * 46.0f + sinf((float)g_ui_frame_time * 0.20f + (float)i) * 3.0f) * s,
-                            (96.0f + (float)i * 46.0f + sinf((float)g_ui_frame_time * 0.20f + (float)i) * 3.0f) * s,
-                            0.0f, 360.0f, c);
-    }
-    for (int i = 0; i < 14; i++)
-    {
-        float t = (float)i / 14.0f;
-        float x0 = w * (0.06f + t * 0.35f);
-        float y0 = h * (0.78f + sinf(t * 6.0f) * 0.05f);
-        float x1 = x0 + (34.0f + (float)(i % 4) * 18.0f) * s;
-        float y1 = y0 - (28.0f + (float)(i % 5) * 12.0f) * s;
-        ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT_2, 0.035f, c);
-        api->draw_line(host, x0, y0, x1, y1, 1.0f * s, c);
-    }
-    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.018f, c);
-    api->draw_gradient_quad(host, 0.0f, h * 0.62f, w, h * 0.38f, c, c);
-}
-
-static void backdrop_dusk(float w, float h, float s)
-{
-    float c[4];
-    for (int i = 0; i < 4; i++)
-    {
-        ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.018f, c);
-        api->draw_circle(host, w * 0.78f, h * 0.34f,
-                         (170.0f + (float)i * 26.0f + sinf((float)g_ui_frame_time * 0.25f) * 8.0f) * s, c);
-    }
-    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT_2, 0.055f, c);
-    api->draw_triangle(host, 0.0f, h, w * 0.20f, h * 0.76f, w * 0.42f, h, c);
-    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT_2, 0.040f, c);
-    api->draw_triangle(host, w * 0.22f, h, w * 0.48f, h * 0.72f, w * 0.75f, h, c);
-    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT_2, 0.030f, c);
-    api->draw_triangle(host, w * 0.55f, h, w * 0.80f, h * 0.80f, w, h, c);
-}
-
-static void backdrop_plum(float w, float h, float s)
-{
-    float c[4];
-    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT_2, 0.06f, c);
-    api->draw_line(host, w, h * 0.80f, w * 0.68f, h * 0.48f, 7.0f * s, c);
-    api->draw_line(host, w * 0.68f, h * 0.48f, w * 0.45f, h * 0.34f, 5.0f * s, c);
-    api->draw_line(host, w * 0.68f, h * 0.48f, w * 0.60f, h * 0.20f, 4.0f * s, c);
-    api->draw_line(host, w * 0.45f, h * 0.34f, w * 0.30f, h * 0.28f, 3.0f * s, c);
-    for (int i = 0; i < 7; i++)
-    {
-        float bx = w * (0.30f + 0.06f * (float)(i % 3)) + (float)i * 12.0f * s
-                   + sinf((float)g_ui_frame_time * 0.30f + (float)i) * 6.0f * s;
-        float by = h * (0.26f + 0.04f * (float)(i % 4))
-                   + cosf((float)g_ui_frame_time * 0.22f + (float)i) * 4.0f * s;
-        ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.10f, c);
-        for (int p = 0; p < 5; p++)
-        {
-            float a = (float)p * 6.2831853f / 5.0f;
-            api->draw_circle(host, bx + cosf(a) * 5.0f * s, by + sinf(a) * 5.0f * s,
-                             3.0f * s, c);
-        }
-    }
-}
-
 static void ui_node_backdrop(yia_ui_context_t* ctx, yia_ui_node_t* node, void* user)
 {
     (void)ctx; (void)node; (void)user;
-    int t = api->get_theme(host);
-    if (t < 1 || t > 4) return;
-    float w = (float)g_layout.width;
-    float h = (float)g_layout.height;
-    float s = UI_SCALE;
-    switch (t)
-    {
-    case 1: backdrop_ink(w, h, s); break;
-    case 2: backdrop_celadon(w, h, s); break;
-    case 3: backdrop_dusk(w, h, s); break;
-    case 4: backdrop_plum(w, h, s); break;
-    default: break;
-    }
+    ui_backdrop_draw(api, host, &g_layout, g_ui_frame_time);
 }
 static void ui_node_visual(yia_ui_context_t* ctx, yia_ui_node_t* node, void* user)
 {

@@ -135,6 +135,7 @@ endif()
 add_library(builtin_ui SHARED
     ${CMAKE_CURRENT_SOURCE_DIR}/plugins/builtin_ui.c
     ${CMAKE_CURRENT_SOURCE_DIR}/plugins/ui_theme.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/plugins/ui_backdrop.c
     ${CMAKE_CURRENT_SOURCE_DIR}/plugins/ui_draw.c
     ${CMAKE_CURRENT_SOURCE_DIR}/plugins/ui_panels.c
     ${CMAKE_CURRENT_SOURCE_DIR}/plugins/ui_settings.c
