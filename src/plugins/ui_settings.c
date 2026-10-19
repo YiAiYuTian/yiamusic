@@ -42,6 +42,38 @@ static void draw_settings_row(const yia_host_api_t* api, void* host, const ui_la
     api->draw_line(host, x, y + 22.0f * s, x + w, y + 22.0f * s, 1.0f * s, line);
 }
 
+/* 歌词动效行：无边框，整行可点，文字水平/垂直居中 */
+static int lyrics_fx_row(void* host, const yia_host_api_t* api,
+                         float x, float y, float w, float h,
+                         const char* label, int selected, float size)
+{
+    float mx = 0.0f;
+    float my = 0.0f;
+    int inside = 0;
+    api->get_mouse_state(host, &mx, &my, &inside);
+    int hover = inside && mx >= x && mx <= x + w && my >= y && my <= y + h;
+    if (hover)
+    {
+        api->mark_plugin_ui_hover(host);
+    }
+
+    float tw = api->measure_text(host, label, size);
+    float tx = x + (w - tw) * 0.5f;
+    float ty = y + (h - size) * 0.5f;
+
+    float rgba[4];
+    if (selected)
+    {
+        ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, 0.98f, rgba);
+    }
+    else
+    {
+        ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, hover ? 0.95f : 0.78f, rgba);
+    }
+    api->draw_text(host, tx, ty, label, size, rgba);
+    return hover && api->get_mouse_released(host);
+}
+
 /* F3：设置面板（外观 / 播放 / 音频；只读展示，快捷键仍可操作） */
 void ui_settings_draw(void* host, const yia_host_api_t* api, const ui_layout_t* layout,
                       int* tab, const char* loop_label, double now)
@@ -187,12 +219,10 @@ void ui_settings_draw(void* host, const yia_host_api_t* api, const ui_layout_t* 
         {
             char label_text[96];
             snprintf(label_text, sizeof(label_text), "%s %s",
-                         i == current ? "●" : "  ",
-                         api->get_ui_text(host, keys[i]));
-            if (api->ui_button != NULL &&
-                api->ui_button(host, 0x4C595249000ULL + (uint64_t)i,
-                               row_x / s, row_y / s, row_w / s, row_h / s,
-                               label_text))
+                     i == current ? "●" : "  ",
+                     api->get_ui_text(host, keys[i]));
+            if (lyrics_fx_row(host, api, row_x, row_y, row_w, row_h,
+                              label_text, i == current, layout->panel_label_size))
             {
                 ui_lyrics_fx_set(i);
             }

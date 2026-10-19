@@ -781,8 +781,8 @@ static void widget_draw_label(struct app_context_s* app, float x, float y,
         return;
     }
     float tw = render_text_measure(app->text, text, size);
-    render_text_draw(app->text, app->renderer, x + (w - tw) * 0.5f, y + (h - size) * 0.5f + 1.0f,
-                     text, size, color);
+    render_text_draw(app->text, app->renderer, x + (w - tw) * 0.5f,
+                     y + (h - size) * 0.5f, text, size, color);
 }
 
 /* 按钮防抖：同 id 250ms 内不重复触发（连点下一首 = 切歌风暴 → 同步 open 卡死） */
