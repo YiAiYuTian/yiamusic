@@ -203,14 +203,6 @@ api->open_url(host, "https://example.com/live.mp3");
 - 队列的移除/移动/洗牌/排序会**同步携带各轨偏移与标题**（不丢失分轨语义）。
 - 播放列表保存为 m3u8 时用扩展行 `#YIA-OFFSET:<秒>:<时长>:<标题>` 携带分轨信息，加载后完整恢复。
 
-## 4.10 桌面歌词（宿主内置）
-
-独立透明置顶窗口（Win32 分层窗口 + SDL3_ttf），显示上一行（灰）+ 当前行（白）。
-
-- 快捷键 **U** 开关；`yiamusic.ini` 的 `desktop_lyrics = 1` 启动即显示。
-- 250ms 节流、仅歌词行/文本变化时重渲染（UpdateLayeredWindow）；与主渲染管线零耦合。
-- 位置固定屏幕右下角；字体复用 `font_path`（回退 msyh.ttc）。
-
 ## 4.9 主题与多语言（v11）
 
 - `get_theme_color(slot)`：返回当前主题某颜色槽（静态存储，勿修改）。
@@ -220,7 +212,7 @@ api->open_url(host, "https://example.com/live.mp3");
 - 内置 UI 全部语义色与主要标签已走主题/文案表——插件用同一套 API 即可与内置界面风格一致。
 
 
-## 4.11 UI 节点与动画（SDK v18）
+## 4.11 UI 节点与动画（SDK v19）
 
 `sdk/yia_ui.h` 是 header-only 节点库，不增加链接依赖；所有内存走宿主分配器。
 
@@ -376,7 +368,7 @@ api->free(host, buf);
 - 等级常量：`YIA_LOG_TRACE(0) < YIA_LOG_DEBUG(1) < YIA_LOG_INFO(2) <
   YIA_LOG_WARN(3) < YIA_LOG_ERROR(4) < YIA_LOG_FATAL(5)`（与宿主内部一致）
 - 日志行宿主侧标注为 `plugin` 来源；Release 下与宿主共享 `yiamusic.log`
-- 插件 CMake 只需 `find_package(yiacore)` + `target_link_libraries(... yia::yiacore)`，
+- 插件 CMake 只需要 SDK 头文件，不链接 `yiacore`，
   **不链接宿主导入库、不依赖任何宿主导出符号**（纯 SDK 模型，见 `hello_plugin` 示例）
 
 ## 11. 性能最佳实践
@@ -442,7 +434,6 @@ api->log_ex(host, YIA_LOG_ERROR, "my_plugin: line_layout_create 失败");
 | **迷你模式**（中） | 紧凑小窗（封面 + 进度 + 控制），无边框基础已具备 | 新窗口/布局切换 + SDK 状态 |
 | **网络流播放**（中） | decoder 支持 http(s) AVIO 打开 URL（`music_dir` 外的新入口） | decoder 流式 AVIO + 重连 |
 
-> 插件侧可立即做的（零宿主改动）：桌面歌词增强（频谱律动/卡拉 OK 逐字）、
 > 听歌统计与 scrobble、歌单格式转换、定时任务扩展、快捷键宏——见第 11 节性能约束。
 
 ## 14. SDK v6 新功能：队列 / DSP / 菜单 / 输入框

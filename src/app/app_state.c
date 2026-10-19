@@ -1,4 +1,4 @@
-#include "app/app_state.h"
+﻿#include "app/app_state.h"
 
 #include "app/app.h"
 #include "app/theme.h"
@@ -55,8 +55,6 @@ void app_state_save_settings(const struct app_context_s* app)
     settings.loop_mode = (int)app->config.loop_mode;
     settings.has_visual_style = 1;
     settings.visual_style = (int)app->config.visual_style;
-    settings.has_desktop_lyrics = 1;
-    settings.desktop_lyrics = app->config.desktop_lyrics;
 
     SDL_WindowFlags flags = SDL_GetWindowFlags(app->window);
     if (!(flags & (SDL_WINDOW_FULLSCREEN | SDL_WINDOW_MINIMIZED | SDL_WINDOW_MAXIMIZED)))

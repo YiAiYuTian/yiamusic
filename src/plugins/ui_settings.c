@@ -47,11 +47,11 @@ void ui_settings_draw(void* host, const yia_host_api_t* api, const ui_layout_t* 
                       int* tab, const char* loop_label, double now)
 {
     float s = layout->scale;
-    if ((*tab) < 0 || (*tab) > 4)
+    if ((*tab) < 0 || (*tab) > 3)
     {
         (*tab) = 0;
     }
-    int panel_rows = ((*tab) == 0) ? 7 : (((*tab) == 1) ? 7 : (((*tab) == 4) ? 2 : (((*tab) == 3) ? 7 : 6)));
+    int panel_rows = ((*tab) == 0) ? 7 : (((*tab) == 1) ? 7 : (((*tab) == 3) ? 7 : 6));
     float w = 620.0f * s;
     float h = 100.0f * s + (float)panel_rows * layout->panel_row_h + 24.0f * s;
     float x = ((float)layout->width - w) * 0.5f;
@@ -73,14 +73,13 @@ void ui_settings_draw(void* host, const yia_host_api_t* api, const ui_layout_t* 
     api->draw_text(host, x + w - layout->panel_pad - hint_w, y + 19.0f * s,
                    hint_text, hint_size, hint);
 
-    const char* labels[5];
+    const char* labels[4];
     labels[0] = api->get_ui_text(host, "settings_tab_view");
     labels[1] = api->get_ui_text(host, "settings_tab_play");
     labels[2] = api->get_ui_text(host, "settings_tab_audio");
     labels[3] = api->get_ui_text(host, "settings_tab_stars");
-    labels[4] = api->get_ui_text(host, "settings_tab_dl");
     api->ui_tabs(host, 0x5E77ULL, (x + layout->panel_pad) / s, (y + 46.0f * s) / s,
-                 (w - 2.0f * layout->panel_pad) / s, 34.0f, labels, 5, tab);
+                 (w - 2.0f * layout->panel_pad) / s, 34.0f, labels, 4, tab);
 
     float row_x = x + layout->panel_pad;
     float row_w = w - 2.0f * layout->panel_pad;
@@ -88,68 +87,7 @@ void ui_settings_draw(void* host, const yia_host_api_t* api, const ui_layout_t* 
     float row_h = layout->panel_row_h;
     char value[160];
 
-    if ((*tab) == 4)
-    {
-        /* 桌面歌词：字号 / 不透明度（实时滑块） */
-        float dl_size = 30.0f;
-        float dl_opacity = 0.55f;
-        if (api->get_desktop_lyrics_style != NULL)
-        {
-            api->get_desktop_lyrics_style(host, &dl_size, &dl_opacity);
-        }
-        int dl_changed = 0;
-        const char* dl_labels[2];
-        dl_labels[0] = api->get_ui_text(host, "dl_size");
-        dl_labels[1] = api->get_ui_text(host, "dl_opacity");
-        float dl_values[2] = { dl_size, dl_opacity };
-        float dl_min[2] = { 20.0f, 0.2f };
-        float dl_max[2] = { 48.0f, 1.0f };
-        char dl_text[2][32];
-
-        for (int i = 0; i < 2; i++)
-        {
-            float label_rgba[4];
-            float value_rgba[4];
-            ui_theme_color(api, host, YIA_THEME_COLOR_DIM, 0.85f, label_rgba);
-            ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, 0.92f, value_rgba);
-            api->draw_text(host, row_x, row_y + (row_h - 11.0f * s) * 0.5f,
-                           dl_labels[i], layout->panel_label_size, label_rgba);
-
-            float slider_x = (row_x + 92.0f * s) / s;
-            float slider_y = (row_y + (row_h - 8.0f * s) * 0.5f) / s;
-            float slider_w = (row_w - 92.0f * s - 62.0f * s) / s;
-            float v = dl_values[i];
-            if (api->ui_slider != NULL)
-            {
-                v = api->ui_slider(host, 0x444C5300ULL + (uint64_t)i,
-                                   slider_x, slider_y, slider_w,
-                                   v, dl_min[i], dl_max[i]);
-            }
-            if (fabsf(v - dl_values[i]) > 0.0005f)
-            {
-                dl_values[i] = v;
-                dl_changed = 1;
-            }
-            if (i == 0)
-            {
-                snprintf(dl_text[i], sizeof(dl_text[i]), "%.0f", (double)dl_values[i]);
-            }
-            else
-            {
-                snprintf(dl_text[i], sizeof(dl_text[i]), "%.2f", (double)dl_values[i]);
-            }
-            float vw = api->measure_text(host, dl_text[i], layout->panel_label_size);
-            api->draw_text(host, row_x + row_w - vw,
-                           row_y + (row_h - 11.0f * s) * 0.5f,
-                           dl_text[i], layout->panel_label_size, value_rgba);
-            row_y += row_h;
-        }
-        if (dl_changed && api->set_desktop_lyrics_style != NULL)
-        {
-            api->set_desktop_lyrics_style(host, dl_values[0], dl_values[1]);
-        }
-    }
-    else if ((*tab) == 3)
+    if ((*tab) == 3)
     {
         /* 星空页：状态行 + 6 个实时滑块（0..1 / 速度 0..3 / 亮度 0..2） */
         {

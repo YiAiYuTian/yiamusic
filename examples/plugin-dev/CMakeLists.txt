@@ -9,12 +9,20 @@ endif()
 
 # 开发包是自包含目录：sample/ 的上一级就是 plugin-dev 根
 get_filename_component(YIA_DEV_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+if(EXISTS "${YIA_DEV_ROOT}/include/sdk")
+    set(YIA_SDK_INCLUDE "${YIA_DEV_ROOT}/include/sdk")
+else()
+    set(YIA_SDK_INCLUDE "${YIA_DEV_ROOT}/../sdk")
+endif()
 list(APPEND CMAKE_PREFIX_PATH "${YIA_DEV_ROOT}")
 
-find_package(yiacore CONFIG REQUIRED)
 
-add_library(sample_plugin SHARED hello_plugin.c)
-target_link_libraries(sample_plugin PRIVATE yia::yiacore)
+set(YIA_HELLO_SRC hello_plugin.c)
+if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/hello_plugin.c")
+    set(YIA_HELLO_SRC ../hello_plugin.c)
+endif()
+add_library(sample_plugin SHARED ${YIA_HELLO_SRC})
+target_include_directories(sample_plugin PRIVATE "${YIA_SDK_INCLUDE}")
 set_target_properties(sample_plugin PROPERTIES
     PREFIX ""
     OUTPUT_NAME "sample_plugin")
@@ -28,25 +36,11 @@ add_custom_command(TARGET sample_plugin POST_BUILD
 
 # yia_ui.h 节点/动画/点击示例
 add_library(ui_demo SHARED ui_demo.c)
-target_link_libraries(ui_demo PRIVATE yia::yiacore)
+target_include_directories(ui_demo PRIVATE "${YIA_SDK_INCLUDE}")
 set_target_properties(ui_demo PROPERTIES PREFIX "" OUTPUT_NAME "ui_demo")
 add_custom_command(TARGET ui_demo POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${YIA_PLUGIN_DIR}"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
             "$<TARGET_FILE:ui_demo>" "${YIA_PLUGIN_DIR}")
 
-if(WIN32)
-    set(YIA_SAMPLE_EXE "${YIA_DEV_ROOT}/bin/yiamusic.exe")
-else()
-    set(YIA_SAMPLE_EXE "${YIA_DEV_ROOT}/bin/yiamusic")
-endif()
-
-# cmake --build build --target run 直接启动（会自动先构建插件）
-add_custom_target(run
-    COMMAND "${YIA_SAMPLE_EXE}"
-    DEPENDS sample_plugin ui_demo
-    WORKING_DIRECTORY "${YIA_DEV_ROOT}/bin")
-
-message(STATUS "yiamusic dev root: ${YIA_DEV_ROOT}")
-message(STATUS "build: cmake -S . -B build && cmake --build build")
-message(STATUS "run:   cmake --build build --target run")
+message(STATUS "yiamusic plugin sample: headers only; no yiacore link")

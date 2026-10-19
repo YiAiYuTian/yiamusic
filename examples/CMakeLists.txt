@@ -1,4 +1,4 @@
-# Examples: logger demo + hello_plugin
+﻿# Examples: logger demo + hello_plugin
 
 # ============================================================
 # 示例：日志 demo + 示例插件
@@ -14,7 +14,6 @@ if(NOT WIN32)
     set_target_properties(hello_plugin PROPERTIES PREFIX "")
 endif()
 set_target_properties(hello_plugin PROPERTIES OUTPUT_NAME "hello_plugin")
-add_dependencies(hello_plugin yiacore)
 add_custom_command(TARGET hello_plugin POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${YIA_PLUGIN_OUTPUT_DIR}"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different

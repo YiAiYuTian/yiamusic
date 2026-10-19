@@ -36,9 +36,8 @@ enum app_config_explicit
     CFG_EXPLICIT_VOLUME = 1u << 2,
     CFG_EXPLICIT_LOOP = 1u << 3,
     CFG_EXPLICIT_VISUAL = 1u << 4,
-    CFG_EXPLICIT_DESKTOP_LYRICS = 1u << 5,
-    CFG_EXPLICIT_WINDOW_SIZE = 1u << 6,
-    CFG_EXPLICIT_WINDOW_POS = 1u << 7
+    CFG_EXPLICIT_WINDOW_SIZE = 1u << 5,
+    CFG_EXPLICIT_WINDOW_POS = 1u << 6
 };
 
 struct app_config_s
@@ -68,9 +67,6 @@ struct app_config_s
     float stars_meteor;             /* 0..1，流星强度 */
     float stars_nebula;             /* 0..1，星云强度 */
 
-    /* 桌面歌词样式 */
-    float desktop_lyrics_size;      /* 20..48 */
-    float desktop_lyrics_opacity;   /* 0.2..1.0 */
 
     /* 均衡器（10 段 peaking + preamp，dB；eq_gain 全 0 = 关闭） */
     int eq_enabled;
@@ -92,7 +88,6 @@ struct app_config_s
 
     int theme;                      /* YIA_THEME_*（warm=0 默认 / midnight） */
     int lang;                       /* YIA_LANG_*（zh=0 默认 / en） */
-    int desktop_lyrics;             /* 桌面歌词（1=启动显示；默认 0，U 键切换） */
 
     unsigned int explicit_mask;     /* CFG_EXPLICIT_*：ini 里显式写出的键 */
 };

@@ -15,7 +15,6 @@ static unsigned long long yia_tick64(void) { return GetTickCount64(); }
 #else
 static unsigned long long yia_tick64(void) { return (unsigned long long)SDL_GetTicks(); }
 #endif
-#include "utils/logger.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -455,7 +454,7 @@ static void on_metadata(void* userdata, const yia_track_info_t* info)
     LYRICS_SCROLL_START = 0.0f;
     LYRICS_SCROLL_TARGET = 0.0f;
     LYRICS_SCROLL_T = 1.0f;
-    LOG_INFO("builtin_ui: 曲目切换 → %s", info->title);
+    api->log_ex(host, YIA_LOG_INFO, "builtin_ui: 曲目切换 → %s", info->title);
 }
 
 static void ensure_list_visible(int row);

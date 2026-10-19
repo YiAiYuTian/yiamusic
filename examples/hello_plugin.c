@@ -1,4 +1,4 @@
-#include "../sdk/yia_plugin.h"
+﻿#include "yia_plugin.h"
 
 #include <stdio.h>
 #include <string.h>

@@ -1,4 +1,4 @@
-# yiamusic core modules and the final yiacore DLL facade
+﻿# yiamusic core modules and the final yiacore DLL facade
 
 # Common module settings: internal code is hidden; only YIA_*_API symbols escape.
 function(yia_module target)
@@ -58,7 +58,7 @@ add_library(yia_app STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/app/app_state.c
     ${CMAKE_CURRENT_SOURCE_DIR}/app/single_instance.c
     ${CMAKE_CURRENT_SOURCE_DIR}/app/crash_handler.c
-    ${CMAKE_CURRENT_SOURCE_DIR}/app/desktop_lyrics.c)
+)
 yia_module(yia_app)
 target_link_libraries(yia_app PRIVATE
     yia_utils yia_config yia_audio yia_render
@@ -141,17 +141,20 @@ add_library(builtin_ui SHARED
     ${CMAKE_CURRENT_SOURCE_DIR}/plugins/ui_layout.c)
 target_include_directories(builtin_ui PRIVATE
     "${PROJECT_SOURCE_DIR}/sdk" "${PROJECT_SOURCE_DIR}/src")
-target_compile_definitions(builtin_ui PRIVATE YIA_LOGGER_DLL_IMPORT)
-if(WIN32)
-    target_link_libraries(builtin_ui PRIVATE "$<TARGET_LINKER_FILE:yiacore>")
-else()
-    target_link_libraries(builtin_ui PRIVATE yiacore)
+if(NOT WIN32)
     set_target_properties(builtin_ui PROPERTIES PREFIX "")
 endif()
-add_dependencies(builtin_ui yiacore)
 set_target_properties(builtin_ui PROPERTIES OUTPUT_NAME "builtin_ui")
 
 add_custom_command(TARGET builtin_ui POST_BUILD
     COMMAND "${CMAKE_COMMAND}" -E make_directory "${YIA_PLUGIN_OUTPUT_DIR}"
     COMMAND "${CMAKE_COMMAND}" -E copy_if_different
         "$<TARGET_FILE:builtin_ui>" "${YIA_PLUGIN_OUTPUT_DIR}")
+
+# Keep VS multi-config output at build/<preset>/<Config> (not src/<Config>),
+# so packaging and the launcher agree on one runtime directory.
+set_target_properties(yiamusic yiacore builtin_ui PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
+    ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
+

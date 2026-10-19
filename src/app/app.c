@@ -1,9 +1,8 @@
-﻿#include "app/app.h"
+#include "app/app.h"
 #include "app/theme.h"
 #include "app/track_meta.h"
 #include "app/media_keys.h"
 #include "app/app_state.h"
-#include "app/desktop_lyrics.h"
 #include "config/settings.h"
 #include <stdio.h>
 #include <stdarg.h>
@@ -134,11 +133,6 @@ void app_destroy(struct app_context_s* app)
             render_gpu_destroy_texture(app->renderer, doomed->tex);
         }
         yia_free(doomed);
-    }
-    if (app->desktop_lyrics != NULL)
-    {
-        desktop_lyrics_destroy(app->desktop_lyrics);
-        app->desktop_lyrics = NULL;
     }
     if (app->renderer != NULL)
     {
@@ -2065,29 +2059,6 @@ void app_set_theme(struct app_context_s* app, int index)
     plugins_notify(app, YIA_EVENT_CONFIG_RELOAD, NULL);
 }
 
-void app_toggle_desktop_lyrics(struct app_context_s* app)
-{
-    if (app == NULL)
-    {
-        return;
-    }
-    if (app->desktop_lyrics == NULL)
-    {
-        app->desktop_lyrics = desktop_lyrics_create(app->config.font_path);
-    }
-    if (app->desktop_lyrics == NULL)
-    {
-        LOG_WARN("app: 桌面歌词窗口创建失败");
-        return;
-    }
-    int visible = desktop_lyrics_visible(app->desktop_lyrics);
-    desktop_lyrics_set_visible(app->desktop_lyrics, !visible);
-    app->config.desktop_lyrics = !visible;
-    LOG_INFO("app: 桌面歌词 %s", visible ? "关" : "开");
-    app_show_toast(app, "%s: %s", theme_get_text("desktop_lyrics"),
-                   theme_get_text(visible ? "off" : "on"));
-}
-
 void app_cycle_visual_style(struct app_context_s* app)
 {
     if (app == NULL)
@@ -2672,9 +2643,6 @@ int app_handle_key(struct app_context_s* app, SDL_Keycode key, SDL_Scancode scan
         app_cycle_visual_style(app);
         return 1;
 
-    case SDLK_U:
-        app_toggle_desktop_lyrics(app);
-        return 1;
 
     case SDLK_C:
         app_cycle_theme(app);
@@ -3153,7 +3121,6 @@ void app_run(struct app_context_s* app)
            （独立命令缓冲先提交，渲染缓冲后提交，同队列顺序执行），
            否则新字形（滚动列表新行 / 新文本）首帧缺失造成文字闪烁 */
         render_text_flush_pending(app->text);
-        desktop_lyrics_tick(app->desktop_lyrics, app);
         render_gpu_end_frame(app->renderer);
 
         /* 看门狗：单帧耗时异常（解码线程持锁/IO 卡/其他阻塞） */
@@ -3227,14 +3194,6 @@ int app_initialize(struct app_context_s* app, int argc, char** argv)
 
     app->text = render_text_create(render_gpu_get_device(app->renderer), app->config.font_path);
 
-    if (app->config.desktop_lyrics)
-    {
-        app->desktop_lyrics = desktop_lyrics_create(app->config.font_path);
-        if (app->desktop_lyrics != NULL)
-        {
-            desktop_lyrics_set_visible(app->desktop_lyrics, 1);
-        }
-    }
     if (app->text != NULL)
     {
         render_gpu_set_text_atlas(app->renderer, render_text_get_atlas(app->text));

@@ -61,7 +61,7 @@
 extern "C" {
 #endif
 
-#define YIA_PLUGIN_API_VERSION 18
+#define YIA_PLUGIN_API_VERSION 19
 #define YIA_PLUGIN_QUERY_SYMBOL "yia_plugin_query"
 
 #if defined(_WIN32)
@@ -643,14 +643,11 @@ typedef struct yia_host_api_s
     /* 读取当前星空参数（density, twinkle, speed, brightness, meteor, nebula） */
     int (*get_starfield)(void* host, float out_values[6]);
 
-    /* 桌面歌词样式（v15）：字号 20..48、不透明度 0.2..1.0；实时生效 */
-    void (*set_desktop_lyrics_style)(void* host, float font_size, float opacity);
-    int (*get_desktop_lyrics_style)(void* host, float* out_font_size, float* out_opacity);
 
     /* 指定主题的槽位颜色（v16，用于主题色板/预览，不切换当前主题） */
     const float* (*get_theme_color_at)(void* host, int theme_index, int slot);
 
-    /* UI 图层（v18）：0 最底 .. 1 最上；同一层内保持提交顺序 */
+    /* UI 图层（v19）：0 最底 .. 1 最上；同一层内保持提交顺序 */
     void (*set_layer)(void* host, float z);
     void (*set_ui_alpha)(void* host, float alpha);
     void (*set_ui_offset)(void* host, float dx, float dy);

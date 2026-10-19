@@ -1,4 +1,4 @@
-#include "config/settings.h"
+﻿#include "config/settings.h"
 #include "app/theme.h"
 
 #include <SDL3/SDL.h>
@@ -67,11 +67,6 @@ static void settings_set_line(struct app_settings_s* settings, const char* key, 
     {
         settings->has_visual_style = 1;
         settings->visual_style = clampi(SDL_atoi(value), 0, APP_VISUAL_STYLE_COUNT - 1);
-    }
-    else if (SDL_strcasecmp(key, "desktop_lyrics") == 0)
-    {
-        settings->has_desktop_lyrics = 1;
-        settings->desktop_lyrics = SDL_atoi(value) != 0;
     }
     else if (SDL_strcasecmp(key, "window_x") == 0)
     {
@@ -187,7 +182,6 @@ int settings_save(const struct app_settings_s* settings, const char* path)
                               "volume=%.3f\n"
                               "loop_mode=%d\n"
                               "visual_style=%d\n"
-                              "desktop_lyrics=%d\n"
                               "window_x=%d\n"
                               "window_y=%d\n"
                               "window_width=%d\n"
@@ -197,7 +191,6 @@ int settings_save(const struct app_settings_s* settings, const char* path)
                               settings->has_volume ? settings->volume : 0.8f,
                               settings->has_loop_mode ? settings->loop_mode : 1,
                               settings->has_visual_style ? settings->visual_style : 1,
-                              settings->has_desktop_lyrics ? (settings->desktop_lyrics ? 1 : 0) : 0,
                               settings->window_x,
                               settings->window_y,
                               settings->has_window_size ? settings->window_width : 1280,
@@ -257,10 +250,6 @@ void settings_apply(const struct app_settings_s* settings, struct app_config_s* 
     if (!(config->explicit_mask & CFG_EXPLICIT_VISUAL) && settings->has_visual_style)
     {
         config->visual_style = (enum app_visual_style)clampi(settings->visual_style, 0, APP_VISUAL_STYLE_COUNT - 1);
-    }
-    if (!(config->explicit_mask & CFG_EXPLICIT_DESKTOP_LYRICS) && settings->has_desktop_lyrics)
-    {
-        config->desktop_lyrics = settings->desktop_lyrics ? 1 : 0;
     }
     if (!(config->explicit_mask & CFG_EXPLICIT_WINDOW_SIZE) && settings->has_window_size)
     {

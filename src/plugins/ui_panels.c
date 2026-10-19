@@ -143,7 +143,7 @@ void ui_panels_draw_help(void* host, const yia_host_api_t* api, const ui_layout_
         "help_play", "help_seek", "help_track", "help_volume", "help_mute",
         "help_loop", "help_speed", "help_ab", "help_sleep", "help_fav",
         "help_lyrics", "help_visual", "help_theme", "help_list",
-        "help_list_nav", "help_multi", "help_delete", "help_help", "help_filter", "help_locate", "help_lyrics_panel", "help_desktop_lyrics", "help_mini", "help_close"
+        "help_list_nav", "help_multi", "help_delete", "help_help", "help_filter", "help_locate", "help_lyrics_panel", "help_mini", "help_close"
     };
     if (!open)
     {

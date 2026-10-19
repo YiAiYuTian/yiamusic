@@ -1,4 +1,4 @@
-# Linux 构建、打包与平台差异
+﻿# Linux 构建、打包与平台差异
 
 ## 依赖（Ubuntu / Debian）
 
@@ -61,7 +61,6 @@ cmake --build build --target run
 |---|---|
 | 渲染 | SDL_GPU：Vulkan（SPIR-V 构建期生成） |
 | 无边框窗口拖动/缩放 | 走 SDL 自绘框架（X11 正常；Wayland 全局鼠标受合成器限制） |
-| 桌面歌词 | SDL 透明置顶窗口（X11 建议开启合成器；字体需 CJK 字体，缺失时回退 DejaVu 可能显示方框） |
 | 全局媒体键 | MPRIS（D-Bus）`org.mpris.MediaPlayer2.yiamusic`，支持 PlayPause/Play/Pause/Next/Previous/Stop 与 PlaybackStatus；无会话总线时自动禁用 |
 | 单实例 | `$XDG_RUNTIME_DIR/yiamusic.lock` 的 `flock` |
 | 崩溃处理 | 信号处理 + `yiamusic.crash.txt`（backtrace） |
@@ -69,7 +68,6 @@ cmake --build build --target run
 
 ## 已知限制
 
-- 桌面歌词位置固定（右下角），暂不支持拖动/记忆；
 - 插件运行时 HLSL 编译需要 `glslangValidator`；
 - MPRIS 需要桌面会话 D-Bus（Wayland/X11 桌面默认具备）；
 - Wayland 下透明窗口/全局鼠标行为取决于合成器，建议优先 X11 会话。

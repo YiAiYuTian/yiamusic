@@ -5,7 +5,7 @@
 
 /*
  * 运行时设置（yiamusic.settings）：
- * 记录上次会话的主题/语言/音量/循环/视觉/桌面歌词/窗口位置尺寸，
+ * 记录上次会话的主题/语言/音量/循环/视觉/窗口位置尺寸，
  * 与手写的 yiamusic.ini 分离——ini 是"用户配置"，settings 是"程序状态"。
  *
  * 优先级：ini 中显式写出的键 > settings > 内置默认值。
@@ -29,8 +29,6 @@ struct app_settings_s
     int has_visual_style;
     int visual_style;
 
-    int has_desktop_lyrics;
-    int desktop_lyrics;
 
     int has_window_pos;
     int window_x;

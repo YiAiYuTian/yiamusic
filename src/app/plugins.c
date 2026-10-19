@@ -3,7 +3,6 @@
 #include "utils/memory.h"
 #include "app/app.h"
 #include "app/theme.h"
-#include "app/desktop_lyrics.h"
 #include "app/track_meta.h"
 #include "app/window_frame.h"
 #include "render/render_gpu.h"
@@ -27,18 +26,11 @@
 #include <stdarg.h>
 #include <stdio.h>
 
-#ifdef _MSC_VER
-#ifndef WIN32_LEAN_AND_MEAN
-#define WIN32_LEAN_AND_MEAN
-#endif
-#include <windows.h>
-#endif
 
 /*
  * 加载流程（任一步失败即放弃该 DLL 并记录日志）：
  *   SDL_LoadObject -> 查找 yia_plugin_query -> 版本校验 ->
  *   create() 创建实例 -> 挂入回调链（按 priority 升序）
- * 回调全程经 SEH 包裹（MSVC）：插件回调内崩溃会禁用该 DLL 而不是带崩宿主。
  */
 
 #define YIA_MAX_PLUGINS 32
@@ -73,26 +65,6 @@ struct plugin_system_s
 };
 
 static struct plugin_system_s g_plugins;
-
-/* ---------- SEH 崩溃隔离（MSVC / Windows） ---------- */
-
-#ifdef _MSC_VER
-static int crash_disable(struct loaded_plugin_s* plugin, const char* callback, unsigned long code)
-{
-    plugin->enabled = 0;
-    LOG_INFO("plugin: 插件 %s 在回调 %s 中崩溃（代码 0x%08lX），已禁用该 DLL",
-
-            plugin->file_name, callback, code);
-    return EXCEPTION_EXECUTE_HANDLER;
-}
-
-#define YIA_SAFE_BEGIN(plugin, callback) __try {
-#define YIA_SAFE_END(plugin, callback) } \
-    __except (crash_disable(plugin, callback, GetExceptionCode())) {}
-#else
-#define YIA_SAFE_BEGIN(plugin, callback)
-#define YIA_SAFE_END(plugin, callback)
-#endif
 
 /* ---------- 插件共享配置（plugins/plugins.cfg） ---------- */
 
@@ -2147,42 +2119,6 @@ static void host_set_starfield(void* host, float density, float twinkle,
                              light ? 0.0f : app->config.stars_nebula);
 }
 
-/* SDK v15：桌面歌词样式实时调整 */
-static void host_set_desktop_lyrics_style(void* host, float font_size, float opacity)
-{
-    struct app_context_s* app = (struct app_context_s*)host;
-    if (app == NULL)
-    {
-        return;
-    }
-    app->config.desktop_lyrics_size = SDL_clamp(font_size, 20.0f, 48.0f);
-    app->config.desktop_lyrics_opacity = SDL_clamp(opacity, 0.2f, 1.0f);
-    if (app->desktop_lyrics != NULL)
-    {
-        desktop_lyrics_set_style(app->desktop_lyrics,
-                                 app->config.desktop_lyrics_size,
-                                 app->config.desktop_lyrics_opacity);
-    }
-}
-
-static int host_get_desktop_lyrics_style(void* host, float* out_font_size, float* out_opacity)
-{
-    struct app_context_s* app = (struct app_context_s*)host;
-    if (app == NULL)
-    {
-        return 0;
-    }
-    if (out_font_size != NULL)
-    {
-        *out_font_size = app->config.desktop_lyrics_size;
-    }
-    if (out_opacity != NULL)
-    {
-        *out_opacity = app->config.desktop_lyrics_opacity;
-    }
-    return 1;
-}
-
 static const float* host_get_theme_color_at(void* host, int theme_index, int slot)
 {
     (void)host;
@@ -2642,8 +2578,6 @@ static yia_host_api_t build_host_api(void)
     api.set_ui_scale = host_set_ui_scale;
     api.set_starfield = host_set_starfield;
     api.get_starfield = host_get_starfield;
-    api.set_desktop_lyrics_style = host_set_desktop_lyrics_style;
-    api.get_desktop_lyrics_style = host_get_desktop_lyrics_style;
     api.get_theme_color_at = host_get_theme_color_at;
 
     api.config_get = host_config_get;
@@ -2742,14 +2676,10 @@ static void try_load_plugin(struct app_context_s* app, const char* full_path, co
         return;
     }
 
-    /* create 阶段同样纳入崩溃隔离（README 承诺"任何一步失败都禁用该 DLL"）；
-     * userdata 声明为 volatile，确保 __except 后读到的仍是内存中的真实值 */
-    void* volatile userdata = NULL;
-    YIA_SAFE_BEGIN(plugin, "create")
+    void* userdata = NULL;
     {
         userdata = plugin.desc->create(&g_plugins.host_api, app, (uint32_t)sizeof(yia_host_api_t));
     }
-    YIA_SAFE_END(&plugin, "create")
     plugin.userdata = userdata;
     if (plugin.userdata == NULL)
     {
@@ -2927,17 +2857,7 @@ void plugins_shutdown(struct app_context_s* app)
         struct loaded_plugin_s* plugin = &g_plugins.items[i];
         if (plugin->desc != NULL && plugin->desc->destroy != NULL && plugin->userdata != NULL)
         {
-#ifdef _MSC_VER
-            __try
-            {
-                plugin->desc->destroy(plugin->userdata);
-            }
-            __except (crash_disable(plugin, "destroy", GetExceptionCode()))
-            {
-            }
-#else
             plugin->desc->destroy(plugin->userdata);
-#endif
         }
         if (plugin->handle != NULL)
         {
@@ -2959,11 +2879,9 @@ void plugins_notify(struct app_context_s* app, int event, const void* data)
         {
             continue;
         }
-        YIA_SAFE_BEGIN(plugin, "on_event")
         {
             plugin->desc->cbs.on_event(plugin->userdata, event, data);
         }
-        YIA_SAFE_END(plugin, "on_event")
     }
 }
 
@@ -2977,11 +2895,9 @@ void plugins_notify_metadata(struct app_context_s* app, const yia_track_info_t* 
         {
             continue;
         }
-        YIA_SAFE_BEGIN(plugin, "on_metadata")
         {
             plugin->desc->cbs.on_metadata(plugin->userdata, info);
         }
-        YIA_SAFE_END(plugin, "on_metadata")
     }
 }
 
@@ -2997,11 +2913,9 @@ void plugins_notify_spectrum(struct app_context_s* app, const float* bars, int b
         {
             continue;
         }
-        YIA_SAFE_BEGIN(plugin, "on_spectrum")
         {
             plugin->desc->cbs.on_spectrum(plugin->userdata, bars, bar_count, peaks, energy);
         }
-        YIA_SAFE_END(plugin, "on_spectrum")
     }
 }
 
@@ -3016,11 +2930,9 @@ int plugins_handle_key(struct app_context_s* app, int key, int scancode, int mod
             continue;
         }
         int consumed = 0;
-        YIA_SAFE_BEGIN(plugin, "on_key")
         {
             consumed = plugin->desc->cbs.on_key(plugin->userdata, key, scancode, mod, repeat);
         }
-        YIA_SAFE_END(plugin, "on_key")
         if (consumed)
         {
             return 1;
@@ -3045,12 +2957,10 @@ void plugins_background(struct app_context_s* app, double time_seconds)
         {
             continue;
         }
-        YIA_SAFE_BEGIN(plugin, "on_background")
         {
             plugin->desc->cbs.on_background(plugin->userdata, app,
                                             (float)window_w, (float)window_h, time_seconds);
         }
-        YIA_SAFE_END(plugin, "on_background")
     }
 }
 
@@ -3075,10 +2985,8 @@ void plugins_frame(struct app_context_s* app, double time_seconds)
         {
             continue;
         }
-        YIA_SAFE_BEGIN(plugin, "on_draw")
         {
             plugin->desc->cbs.on_draw(plugin->userdata, app, (float)window_w, (float)window_h, time_seconds);
         }
-        YIA_SAFE_END(plugin, "on_draw")
     }
 }

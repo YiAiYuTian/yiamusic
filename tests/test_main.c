@@ -143,8 +143,6 @@ static void test_config_ini(void)
                "stars_brightness = -3.0\n"
                "stars_meteor = 2.0\n"
                "stars_nebula = 0.5\n"
-               "desktop_lyrics_size = 80\n"
-               "desktop_lyrics_opacity = 0.05\n"
                "[files]\n"
                "music_dir = D:/music\n");
 
@@ -170,13 +168,9 @@ static void test_config_ini(void)
     CHECK_NEAR(config.stars_brightness, 0.0, 0.0001); /* -3.0 -> 0.0 */
     CHECK_NEAR(config.stars_meteor, 1.0, 0.0001);     /* 2.0 -> 1.0 */
     CHECK_NEAR(config.stars_nebula, 0.5, 0.0001);
-    CHECK_NEAR(config.desktop_lyrics_size, 48.0, 0.0001);   /* 80 -> 48 */
-    CHECK_NEAR(config.desktop_lyrics_opacity, 0.2, 0.0001); /* 0.05 -> 0.2 */
 
     struct app_config_s defaults;
     config_set_defaults(&defaults);
-    CHECK_NEAR(defaults.desktop_lyrics_size, 30.0, 0.0001);
-    CHECK_NEAR(defaults.desktop_lyrics_opacity, 0.55, 0.0001);
     CHECK(defaults.stars_enabled == 1);
     CHECK_NEAR(defaults.stars_density, 0.2, 0.0001);
     CHECK_NEAR(defaults.stars_twinkle, 0.85, 0.0001);

@@ -17,7 +17,6 @@
 
 struct render_context_s;
 struct text_context_s;
-struct desktop_lyrics_s;
 struct lyrics_s;
 struct track_load_job_s;
 struct audio_eq_s;
@@ -29,7 +28,6 @@ struct app_context_s
     SDL_Window* window;
     struct render_context_s* renderer;
     struct text_context_s* text;
-    struct desktop_lyrics_s* desktop_lyrics;
     struct audio_player_s* player;
     struct audio_fft_s* fft;
     struct lyrics_s* lyrics;       /* 当前曲目的 .lrc 歌词，无则 NULL */
@@ -204,11 +202,8 @@ void app_cycle_speed(struct app_context_s* app, int direction);
 void app_cycle_visual_style(struct app_context_s* app);
 void app_cycle_theme(struct app_context_s* app);
 
-/* 桌面歌词开关（U）：按需创建独立置顶窗口，并同步 config.desktop_lyrics */
-void app_toggle_desktop_lyrics(struct app_context_s* app);
 /* 指定主题（0..theme_count-1）：同步 config、背景与内置 UI（SDK v12 / 插件调用） */
 void app_set_theme(struct app_context_s* app, int index);
-void app_toggle_desktop_lyrics(struct app_context_s* app);
 void app_adjust_volume(struct app_context_s* app, float delta);
 void app_toggle_mute(struct app_context_s* app);
 void app_open_file_dialog(struct app_context_s* app);

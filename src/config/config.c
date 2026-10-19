@@ -50,8 +50,6 @@ void config_set_defaults(struct app_config_s* config)
     config->stars_meteor = 0.35f;
     config->stars_nebula = 0.25f;
 
-    config->desktop_lyrics_size = 30.0f;
-    config->desktop_lyrics_opacity = 0.55f;
 
     config->eq_enabled = 0;
     config->eq_preamp = 0.0f;   /* eq_gain 由 SDL_zero 清零 = 全段直通 */
@@ -67,7 +65,6 @@ void config_set_defaults(struct app_config_s* config)
     config->builtin_background = 1;
     config->theme = 0;
     config->lang = 0;
-    config->desktop_lyrics = 0;
 }
 
 int config_load_file(struct app_config_s* config, const char* path)
@@ -198,11 +195,6 @@ int config_load_file(struct app_config_s* config, const char* path)
                 {
                     config->lang = SDL_strcasecmp(value, "en") == 0 ? 1 : 0;
                     config->explicit_mask |= CFG_EXPLICIT_LANG;
-                }
-                else if (SDL_strcasecmp(key, "desktop_lyrics") == 0)
-                {
-                    config->desktop_lyrics = SDL_atoi(value) != 0;
-                    config->explicit_mask |= CFG_EXPLICIT_DESKTOP_LYRICS;
                 }
                 else if (SDL_strcasecmp(key, "window_width") == 0)
                 {
@@ -336,14 +328,6 @@ int config_load_file(struct app_config_s* config, const char* path)
                 else if (SDL_strcasecmp(key, "stars_nebula") == 0)
                 {
                     config->stars_nebula = SDL_clamp((float)SDL_atof(value), 0.0f, 1.0f);
-                }
-                else if (SDL_strcasecmp(key, "desktop_lyrics_size") == 0)
-                {
-                    config->desktop_lyrics_size = SDL_clamp((float)SDL_atof(value), 20.0f, 48.0f);
-                }
-                else if (SDL_strcasecmp(key, "desktop_lyrics_opacity") == 0)
-                {
-                    config->desktop_lyrics_opacity = SDL_clamp((float)SDL_atof(value), 0.2f, 1.0f);
                 }
                 else if (SDL_strcasecmp(key, "font_size_title") == 0)
                 {
