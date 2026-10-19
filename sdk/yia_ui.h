@@ -2,7 +2,7 @@
 #define YIA_UI_H
 
 /*
- * yiamusic 轻量 UI 节点库（SDK v17）
+ * yiamusic 轻量 UI 节点库（SDK v18）
  *
  * 结构：
  *   yia_ui_desc_t（基类，放在每个派生 desc 的第一位）

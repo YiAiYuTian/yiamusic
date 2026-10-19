@@ -92,7 +92,7 @@ More Linux details (MPRIS, transparent lyrics, Wayland/X11 notes): [docs/LINUX.m
 ## Plugin development
 
 The UI is a plugin (`builtin_ui`), and third-party plugins use only the host API table in
-`yia_plugin.h` — no link to host internals. The optional header-only [`sdk/yia_ui.h`](sdk/yia_ui.h) adds a z-ordered node tree, fade/slide animations, typed `yia_ui_create_*` factories and hit testing (SDK v17).
+`yia_plugin.h` — no link to host internals. The optional header-only [`sdk/yia_ui.h`](sdk/yia_ui.h) adds a z-ordered node tree, fade/slide animations, typed `yia_ui_create_*` factories and hit testing (SDK v18).
 
 Install a self-contained development tree (SDK header, import library, CMake package config,
 runnable player + plugins, and a sample plugin):

@@ -220,7 +220,7 @@ api->open_url(host, "https://example.com/live.mp3");
 - 内置 UI 全部语义色与主要标签已走主题/文案表——插件用同一套 API 即可与内置界面风格一致。
 
 
-## 4.11 UI 节点与动画（SDK v17）
+## 4.11 UI 节点与动画（SDK v18）
 
 `sdk/yia_ui.h` 是 header-only 节点库，不增加链接依赖；所有内存走宿主分配器。
 

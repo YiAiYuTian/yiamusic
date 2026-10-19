@@ -650,7 +650,7 @@ typedef struct yia_host_api_s
     /* 指定主题的槽位颜色（v16，用于主题色板/预览，不切换当前主题） */
     const float* (*get_theme_color_at)(void* host, int theme_index, int slot);
 
-    /* UI 图层（v17）：0 最底 .. 1 最上；同一层内保持提交顺序 */
+    /* UI 图层（v18）：0 最底 .. 1 最上；同一层内保持提交顺序 */
     void (*set_layer)(void* host, float z);
     void (*set_ui_alpha)(void* host, float alpha);
     void (*set_ui_offset)(void* host, float dx, float dy);
