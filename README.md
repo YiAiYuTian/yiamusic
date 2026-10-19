@@ -45,15 +45,20 @@ Requirements: **CMake ≥ 3.24**, a C17 compiler, **SDL3**, **SDL3_ttf**, **FFmp
 avcodec, avutil, swresample, swscale), **FreeType**. Linux additionally needs **glslang-tools**
 (HLSL → SPIR-V at build time) and **libdbus-1** (MPRIS).
 
-### Windows installer (Inno Setup 6)
+### Windows installer
 
 Install [Inno Setup 6](https://jrsoftware.org/isdl.php) (or `winget install --id JRSoftware.InnoSetup -e`), then:
 
 ```bat
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_installer.ps1 -Version 1.1.1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package_windows.ps1 -Version 1.1.1
 ```
 
-The script detects `ISCC.exe` via PATH, registry, or common install directories. If Inno Setup is not installed it skips the installer with a message; use `-RequireInno` to make that an error. Output: `dist\yiamusic-<version>-setup.exe`.
+The single Windows packaging entry builds the app, then detects `ISCC.exe` via PATH, registry, or common install directories:
+
+- found: `dist\yiamusic-<version>-setup.exe`
+- not found: `dist\yiamusic-<version>-windows.zip`
+
+Use `-ForceZip` to always produce a zip. `-Verify` silently installs/unpacks to a temporary directory and checks the runtime log.
 ### Windows (Visual Studio 2026 + vcpkg)
 
 ```bat
@@ -120,12 +125,12 @@ copied into `bin/plugins` and loaded the next time the player starts. Full API d
 Runtime packages only — no SDK/docs inside.
 
 - Windows: double-click `scripts\package_windows.bat`, or run
-  `powershell -ExecutionPolicy Bypass -File scripts\package_release.ps1 -Verify`.
+  `powershell -ExecutionPolicy Bypass -File scripts\package_windows.ps1 -Verify`.
 - Linux: `scripts/package_linux.sh linux-gcc 1.1.1`.
 
 Output goes to `dist/` (ignored by git):
 
-- `yiamusic-<version>-windows.zip` — Windows: exe, all runtime DLLs, `plugins/builtin_ui.dll`, `music/`,
+- `yiamusic-<version>-setup.exe` when Inno Setup is available; otherwise `yiamusic-<version>-windows.zip` — Windows runtime: exe, all runtime DLLs, `plugins/builtin_ui.dll`, `music/`,
   `yiamusic.ini`, README/LICENSE, VS 2026 VC runtime and third-party licenses.
 - `yiamusic-<version>-linux-<arch>.tar.gz` — Linux runtime (same flat layout as Windows: `yiamusic`, `libyiacore.so`, `plugins/`, `music/`, config,
   license notices.
