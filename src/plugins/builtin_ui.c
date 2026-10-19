@@ -62,6 +62,29 @@ static unsigned long long yia_tick64(void) { return (unsigned long long)SDL_GetT
 static const yia_host_api_t* api = NULL;
 static void* host = NULL;
 
+/* 歌词动效：0 plain / 1 pop / 2 ripple / 3 neon / 4 ink */
+static int g_lyrics_fx = 1;
+
+int ui_lyrics_fx_current(void)
+{
+    return g_lyrics_fx;
+}
+
+void ui_lyrics_fx_set(int fx)
+{
+    if (fx < 0 || fx > 4)
+    {
+        return;
+    }
+    g_lyrics_fx = fx;
+    if (api != NULL)
+    {
+        char value[16];
+        SDL_snprintf(value, sizeof(value), "%d", fx);
+        api->config_set(host, "builtin_ui.lyrics_fx", value);
+    }
+}
+
 /* ---------- 主题与状态（插件自有） ----------
  * 颜色统一由 ui_theme 令牌层提供（accent -> accent2 渐变 / 语义槽），
  * 本文件不再出现颜色字面量。 */
@@ -2481,9 +2504,11 @@ static void draw_karaoke_words(int line_index, float draw_x, float y,
     float accent[4];
     float upcoming[4];
     float shadow[4];
+    float neon[4];
     ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, alpha * 0.95f, accent);
-    ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, alpha * 0.42f, upcoming);
-    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, alpha * 0.20f, shadow);
+    ui_theme_color(api, host, YIA_THEME_COLOR_TEXT, alpha * 0.38f, upcoming);
+    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, alpha * 0.18f, shadow);
+    ui_theme_color(api, host, YIA_THEME_COLOR_ACCENT, alpha * 0.30f, neon);
 
     for (int w = 0; w < word_count; w++)
     {
@@ -2492,19 +2517,91 @@ static void draw_karaoke_words(int line_index, float draw_x, float y,
         {
             continue;
         }
+        float word_w = api->measure_text(host, word, size);
         double word_time = api->get_lyrics_word_time(host, line_index, w);
-        int played = position + 0.01 >= word_time;
+        double age = position - word_time;
+        int played = age >= -0.01 && position + 0.01 >= word_time;
+
+        float scale = 1.0f;
+        float offset_y = 0.0f;
+        float word_alpha = alpha;
 
         if (played)
         {
-            api->draw_text(host, cursor_x + 1.0f, y + 1.0f, word, size, shadow);
-            api->draw_text(host, cursor_x, y, word, size, accent);
+            float t = (float)(age > 0.0 ? age : 0.0);
+            switch (g_lyrics_fx)
+            {
+            case 1:   /* pop：弹一下再回落 */
+            {
+                float p = t < 0.36f ? t / 0.36f : 1.0f;
+                float back = 1.0f - powf(1.0f - p, 3.0f);
+                scale = 0.80f + 0.20f * back + 0.10f * sinf(p * 3.1415926f);
+                break;
+            }
+            case 2:   /* ripple：轻上浮 + 波纹缩放 */
+            {
+                float p = t < 0.50f ? t / 0.50f : 1.0f;
+                float wave = sinf(p * 3.1415926f);
+                scale = 1.0f + 0.07f * wave;
+                offset_y = -4.0f * wave;
+                break;
+            }
+            case 3:   /* neon：当前词呼吸，已唱词稳定 */
+            {
+                if (t < 0.45f)
+                {
+                    float p = t / 0.45f;
+                    scale = 1.0f + 0.05f * sinf(p * 3.1415926f);
+                    word_alpha = alpha * (0.55f + 0.45f * p);
+                }
+                break;
+            }
+            case 4:   /* ink：淡入 + 轻微放大落定 */
+            {
+                float p = t < 0.45f ? t / 0.45f : 1.0f;
+                float ease = 1.0f - powf(1.0f - p, 3.0f);
+                scale = 0.88f + 0.12f * ease;
+                word_alpha = alpha * (0.15f + 0.85f * ease);
+                break;
+            }
+            default:
+                break;
+            }
         }
         else
         {
-            api->draw_text(host, cursor_x, y, word, size, upcoming);
+            scale = 1.0f;
+            word_alpha = alpha * 0.38f;
         }
-        cursor_x += api->measure_text(host, word, size);
+
+        float draw_size = size * scale;
+        float dx = cursor_x + (word_w - word_w * scale) * 0.5f;
+        float dy = y + offset_y + (size - draw_size) * 0.5f;
+
+        float local_accent[4] = { accent[0], accent[1], accent[2], word_alpha };
+        float local_upcoming[4] = { upcoming[0], upcoming[1], upcoming[2],
+                                    word_alpha * 0.38f };
+        if (played)
+        {
+            if (g_lyrics_fx == 3)
+            {
+                /* 霓虹：当前词多层辉光 */
+                api->draw_text(host, dx - 2.0f, dy, word, draw_size, neon);
+                api->draw_text(host, dx + 2.0f, dy, word, draw_size, neon);
+                api->draw_text(host, dx, dy - 2.0f, word, draw_size, neon);
+                api->draw_text(host, dx, dy + 2.0f, word, draw_size, neon);
+            }
+            else
+            {
+                api->draw_text(host, dx + 1.0f, dy + 1.0f, word, draw_size, shadow);
+            }
+            api->draw_text(host, dx, dy, word, draw_size, local_accent);
+        }
+        else
+        {
+            api->draw_text(host, dx, dy, word, draw_size, local_upcoming);
+        }
+        cursor_x += word_w;
     }
 }
 
@@ -3676,6 +3773,18 @@ static void* create(const yia_host_api_t* host_api, void* host_ptr, uint32_t hos
     }
     api = host_api;
     host = host_ptr;
+    if (api->config_get != NULL)
+    {
+        const char* fx = api->config_get(host, "builtin_ui.lyrics_fx", "1");
+        if (fx != NULL)
+        {
+            g_lyrics_fx = SDL_atoi(fx);
+            if (g_lyrics_fx < 0 || g_lyrics_fx > 4)
+            {
+                g_lyrics_fx = 1;
+            }
+        }
+    }
     ui_layout_update(&g_layout, 1280.0f, 800.0f);   /* 首帧前先给出安全几何 */
 
     g_ui_ctx.api = api;

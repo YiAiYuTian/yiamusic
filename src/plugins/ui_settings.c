@@ -47,11 +47,11 @@ void ui_settings_draw(void* host, const yia_host_api_t* api, const ui_layout_t* 
                       int* tab, const char* loop_label, double now)
 {
     float s = layout->scale;
-    if ((*tab) < 0 || (*tab) > 3)
+    if ((*tab) < 0 || (*tab) > 4)
     {
         (*tab) = 0;
     }
-    int panel_rows = ((*tab) == 0) ? 7 : (((*tab) == 1) ? 7 : (((*tab) == 3) ? 7 : 6));
+    int panel_rows = ((*tab) == 0) ? 7 : (((*tab) == 1) ? 7 : (((*tab) == 3) ? 7 : (((*tab) == 4) ? 5 : 6)));
     float w = 620.0f * s;
     float h = 100.0f * s + (float)panel_rows * layout->panel_row_h + 24.0f * s;
     float x = ((float)layout->width - w) * 0.5f;
@@ -73,13 +73,14 @@ void ui_settings_draw(void* host, const yia_host_api_t* api, const ui_layout_t* 
     api->draw_text(host, x + w - layout->panel_pad - hint_w, y + 19.0f * s,
                    hint_text, hint_size, hint);
 
-    const char* labels[4];
+    const char* labels[5];
     labels[0] = api->get_ui_text(host, "settings_tab_view");
     labels[1] = api->get_ui_text(host, "settings_tab_play");
     labels[2] = api->get_ui_text(host, "settings_tab_audio");
     labels[3] = api->get_ui_text(host, "settings_tab_stars");
+    labels[4] = api->get_ui_text(host, "settings_tab_lyrics");
     api->ui_tabs(host, 0x5E77ULL, (x + layout->panel_pad) / s, (y + 46.0f * s) / s,
-                 (w - 2.0f * layout->panel_pad) / s, 34.0f, labels, 4, tab);
+                 (w - 2.0f * layout->panel_pad) / s, 34.0f, labels, 5, tab);
 
     float row_x = x + layout->panel_pad;
     float row_w = w - 2.0f * layout->panel_pad;
@@ -172,6 +173,30 @@ void ui_settings_draw(void* host, const yia_host_api_t* api, const ui_layout_t* 
                         "builtin_ui: 星空 密度=%.2f 闪烁=%.2f 速度=%.2f 亮度=%.2f 流星=%.2f 星云=%.2f",
                         (double)sv[0], (double)sv[1], (double)sv[2],
                         (double)sv[3], (double)sv[4], (double)sv[5]);
+        }
+    }
+    else if ((*tab) == 4)
+    {
+        static const char* const keys[5] =
+        {
+            "lyrics_fx_plain", "lyrics_fx_pop", "lyrics_fx_ripple",
+            "lyrics_fx_neon", "lyrics_fx_ink"
+        };
+        int current = ui_lyrics_fx_current();
+        for (int i = 0; i < 5; i++)
+        {
+            char label_text[96];
+            snprintf(label_text, sizeof(label_text), "%s %s",
+                         i == current ? "●" : "  ",
+                         api->get_ui_text(host, keys[i]));
+            if (api->ui_button != NULL &&
+                api->ui_button(host, 0x4C595249000ULL + (uint64_t)i,
+                               row_x / s, row_y / s, row_w / s, row_h / s,
+                               label_text))
+            {
+                ui_lyrics_fx_set(i);
+            }
+            row_y += row_h;
         }
     }
     else if ((*tab) == 0)

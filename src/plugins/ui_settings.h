@@ -10,6 +10,9 @@
 #include "yia_plugin.h"
 #include "ui_layout.h"
 
+int ui_lyrics_fx_current(void);
+void ui_lyrics_fx_set(int fx);
+
 void ui_settings_draw(void* host, const yia_host_api_t* api, const ui_layout_t* layout,
                       int* tab, const char* loop_label, double now);
 
