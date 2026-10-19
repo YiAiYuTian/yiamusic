@@ -127,14 +127,16 @@ static void test_config_ini(void)
     const char* path = "yia_test_config.ini";
     write_file(path,
                "[visual]\n"
-               "theme = midnight\n"
-               "lang = en\n"
-               "visual_style = waveform\n"
+               "theme = midnight          # inline comment\n"
+               "lang = en                  # inline comment\n"
+               "visual_style = waveform    # inline comment\n"
                "[window]\n"
                "window_width = 1600\n"
                "window_height = 900\n"
                "window_x = 40\n"
                "window_y = 60\n"
+               "[playback]\n"
+               "loop_mode = one           # inline comment\n"
                "[audio]\n"
                "default_volume = 0.35\n"
                "stars = 0\n"
@@ -144,7 +146,7 @@ static void test_config_ini(void)
                "stars_meteor = 2.0\n"
                "stars_nebula = 0.5\n"
                "[files]\n"
-               "music_dir = D:/music\n");
+               "music_dir = D:/music       # inline comment\n");
 
     struct app_config_s config;
     config_set_defaults(&config);
@@ -152,6 +154,7 @@ static void test_config_ini(void)
     CHECK(config.theme == 1);
     CHECK(config.lang == 1);
     CHECK(config.visual_style == APP_VISUAL_WAVEFORM);
+    CHECK(config.loop_mode == APP_LOOP_ONE);
     CHECK(config.window_width == 1600);
     CHECK(config.window_height == 900);
     CHECK(config.window_x == 40);

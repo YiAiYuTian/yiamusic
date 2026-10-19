@@ -94,7 +94,15 @@ int config_load_file(struct app_config_s* config, const char* path)
     SDL_CloseIO(io);
     buffer[read_bytes] = '\0';
 
-    char* line = buffer;
+    /* Windows 记事本可能保存为 UTF-8 BOM；跳过 BOM，否则第一个键永远匹配不到 */
+    char* text = buffer;
+    if (read_bytes >= 3 && (unsigned char)text[0] == 0xEF &&
+        (unsigned char)text[1] == 0xBB && (unsigned char)text[2] == 0xBF)
+    {
+        text += 3;
+    }
+
+    char* line = text;
     while (line != NULL && *line != '\0')
     {
         char* next = SDL_strchr(line, '\n');
@@ -150,6 +158,26 @@ int config_load_file(struct app_config_s* config, const char* path)
                     }
                     value[value_clean_length] = '\0';
                 }
+            }
+
+            /* 去掉行尾注释：模板里常见 "theme = ink  # 可选值..."。
+               只有前面是空格/制表符的 # 或 ; 才视为注释，避免误伤路径中的字符。 */
+            char* comment = value;
+            while (*comment != '\0' && *comment != '#' && *comment != ';')
+            {
+                comment++;
+            }
+            if (*comment != '\0' &&
+                (comment == value || comment[-1] == ' ' || comment[-1] == '\t'))
+            {
+                *comment = '\0';
+            }
+            int value_length_final = (int)SDL_strlen(value);
+            while (value_length_final > 0 &&
+                   (value[value_length_final - 1] == ' ' || value[value_length_final - 1] == '\t' ||
+                    value[value_length_final - 1] == '\r' || value[value_length_final - 1] == '\n'))
+            {
+                value[--value_length_final] = '\0';
             }
 
             if (key[0] != '\0' && value[0] != '\0')
