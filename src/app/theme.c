@@ -1,4 +1,5 @@
 #include "app/theme.h"
+#include "utils/std.h"
 #include "utils/logger.h"
 
 #include <SDL3/SDL.h>
@@ -441,7 +442,7 @@ const char* theme_get_text(const char* key)
     }
     for (int i = 0; i < YIA_TEXT_COUNT; i++)
     {
-        if (SDL_strcmp(g_texts[i].key, key) == 0)
+        if (yia_strcmp(g_texts[i].key, key) == 0)
         {
             return g_lang == YIA_LANG_EN ? g_texts[i].en : g_texts[i].zh;
         }

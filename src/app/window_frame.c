@@ -1,4 +1,5 @@
 #include "app/window_frame.h"
+#include "utils/std.h"
 #include "utils/logger.h"
 #include "utils/memory.h"
 #include "app/app.h"
@@ -151,7 +152,7 @@ static int hit_test_edges(struct app_context_s* app, float x, float y)
 
 void window_frame_init(struct app_context_s* app)
 {
-    SDL_zero(frame_state);
+    YIA_ZERO(frame_state);
     frame_state.drag_mode = DRAG_NONE;
 
     frame_state.cursor_default = load_system_cursor(SDL_SYSTEM_CURSOR_DEFAULT);

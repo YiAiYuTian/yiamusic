@@ -3,6 +3,7 @@
 #endif
 
 #include "render/render_gpu.h"
+#include "utils/std.h"
 #include "utils/logger.h"
 #include "utils/memory.h"
 
@@ -160,7 +161,7 @@ static SDL_GPUShader* compile_hlsl_string(SDL_GPUDevice* device,
     ID3DBlob* error_blob = NULL;
 
     HRESULT result = D3DCompile(source,
-                                SDL_strlen(source),
+                                yia_strlen(source),
                                 debug_name,
                                 NULL,
                                 NULL,
@@ -193,7 +194,7 @@ static SDL_GPUShader* compile_hlsl_string(SDL_GPUDevice* device,
     }
 
     SDL_GPUShaderCreateInfo shader_info;
-    SDL_zero(shader_info);
+    YIA_ZERO(shader_info);
     shader_info.code = (const Uint8*)code_blob->lpVtbl->GetBufferPointer(code_blob);
     shader_info.code_size = (Uint32)code_blob->lpVtbl->GetBufferSize(code_blob);
     shader_info.entrypoint = "main";
@@ -243,13 +244,13 @@ static SDL_GPUShader* compile_hlsl_string(SDL_GPUDevice* device,
         unlink(hlsl_path);
         return NULL;
     }
-    fwrite(source, 1, SDL_strlen(source), fp);
+    fwrite(source, 1, yia_strlen(source), fp);
     fclose(fp);
 
     char spv_path[64];
-    SDL_snprintf(spv_path, sizeof(spv_path), "%s.spv", hlsl_path);
+    yia_snprintf(spv_path, sizeof(spv_path), "%s.spv", hlsl_path);
     char command[512];
-    SDL_snprintf(command, sizeof(command),
+    yia_snprintf(command, sizeof(command),
                  "glslangValidator -D -V --target-env vulkan1.1 -S %s -e main -o %s %s >/dev/null 2>&1",
                  glsl_stage, spv_path, hlsl_path);
     int rc = system(command);
@@ -262,17 +263,17 @@ static SDL_GPUShader* compile_hlsl_string(SDL_GPUDevice* device,
     }
 
     size_t spv_size = 0;
-    Uint8* spv = (Uint8*)SDL_LoadFile(spv_path, &spv_size);
+    Uint8* spv = (Uint8*)yia_load_file(spv_path, &spv_size);
     unlink(spv_path);
     if (spv == NULL || spv_size == 0)
     {
         LOG_ERROR("render_gpu: 读取 %s 的 SPIR-V 失败", debug_name);
-        SDL_free(spv);
+        yia_free_platform(spv);
         return NULL;
     }
 
     SDL_GPUShaderCreateInfo shader_info;
-    SDL_zero(shader_info);
+    YIA_ZERO(shader_info);
     shader_info.code = spv;
     shader_info.code_size = (Uint32)spv_size;
     shader_info.entrypoint = "main";
@@ -281,7 +282,7 @@ static SDL_GPUShader* compile_hlsl_string(SDL_GPUDevice* device,
     shader_info.num_samplers = num_samplers;
     shader_info.num_uniform_buffers = num_uniform_buffers;
     SDL_GPUShader* shader = SDL_CreateGPUShader(device, &shader_info);
-    SDL_free(spv);
+    yia_free_platform(spv);
     if (shader == NULL)
     {
         LOG_ERROR("render_gpu: 创建着色器 %s 失败: %s", debug_name, SDL_GetError());
@@ -306,7 +307,7 @@ static SDL_GPUShader* create_shader_from_dxbc(SDL_GPUDevice* device,
     }
 
     SDL_GPUShaderCreateInfo shader_info;
-    SDL_zero(shader_info);
+    YIA_ZERO(shader_info);
     shader_info.code = entry->data;
     shader_info.code_size = entry->size;
     shader_info.entrypoint = "main";
@@ -339,13 +340,13 @@ static SDL_GPUGraphicsPipeline* create_pipeline(SDL_GPUDevice* device,
                                                 int depth_test)
 {
     SDL_GPUGraphicsPipelineCreateInfo pipeline_info;
-    SDL_zero(pipeline_info);
+    YIA_ZERO(pipeline_info);
 
     /* 这些描述结构的地址会被 createinfo 引用，必须与调用同作用域存活 */
     SDL_GPUVertexBufferDescription buffer_description;
-    SDL_zero(buffer_description);
+    YIA_ZERO(buffer_description);
     SDL_GPUColorTargetDescription color_target;
-    SDL_zero(color_target);
+    YIA_ZERO(color_target);
 
     pipeline_info.vertex_shader = vertex_shader;
     pipeline_info.fragment_shader = fragment_shader;
@@ -365,7 +366,7 @@ static SDL_GPUGraphicsPipeline* create_pipeline(SDL_GPUDevice* device,
     }
 
     SDL_GPURasterizerState rasterizer;
-    SDL_zero(rasterizer);
+    YIA_ZERO(rasterizer);
     rasterizer.fill_mode = SDL_GPU_FILLMODE_FILL;
     rasterizer.cull_mode = SDL_GPU_CULLMODE_NONE;
     rasterizer.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
@@ -373,13 +374,13 @@ static SDL_GPUGraphicsPipeline* create_pipeline(SDL_GPUDevice* device,
     pipeline_info.rasterizer_state = rasterizer;
 
     SDL_GPUMultisampleState multisample;
-    SDL_zero(multisample);
+    YIA_ZERO(multisample);
     multisample.sample_count = SDL_GPU_SAMPLECOUNT_1;
     multisample.sample_mask = 0;
     pipeline_info.multisample_state = multisample;
 
     SDL_GPUDepthStencilState depth_stencil;
-    SDL_zero(depth_stencil);
+    YIA_ZERO(depth_stencil);
     depth_stencil.enable_depth_test = depth_test ? true : false;
     depth_stencil.enable_depth_write = depth_test ? true : false;
     depth_stencil.compare_op = SDL_GPU_COMPAREOP_GREATER_OR_EQUAL;
@@ -492,7 +493,7 @@ struct render_context_s* render_gpu_create(SDL_Window* window)
                                                    context->swapchain_format_saved, NULL, 0, 0, 0, 0);
 
     SDL_GPUVertexAttribute color_attributes[2];
-    SDL_zero(color_attributes);
+    YIA_ZERO(color_attributes);
     color_attributes[0].location = 0;
     color_attributes[0].buffer_slot = 0;
     color_attributes[0].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
@@ -506,7 +507,7 @@ struct render_context_s* render_gpu_create(SDL_Window* window)
                                               color_attributes, 2, COLOR_VERTEX_FLOATS * sizeof(float), 1, 1);
 
     SDL_GPUVertexAttribute text_attributes[3];
-    SDL_zero(text_attributes);
+    YIA_ZERO(text_attributes);
     text_attributes[0].location = 0;
     text_attributes[0].buffer_slot = 0;
     text_attributes[0].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
@@ -531,7 +532,7 @@ struct render_context_s* render_gpu_create(SDL_Window* window)
     if (image_vs != NULL && image_fs != NULL)
     {
         SDL_GPUVertexAttribute image_attributes[2];
-        SDL_zero(image_attributes);
+        YIA_ZERO(image_attributes);
         image_attributes[0].location = 0;
         image_attributes[0].buffer_slot = 0;
         image_attributes[0].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
@@ -548,13 +549,13 @@ struct render_context_s* render_gpu_create(SDL_Window* window)
     SDL_ReleaseGPUShader(device, image_fs);
 
     SDL_GPUBufferCreateInfo image_buffer_info;
-    SDL_zero(image_buffer_info);
+    YIA_ZERO(image_buffer_info);
     image_buffer_info.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
     image_buffer_info.size = 4 * 6 * 4 * sizeof(float);
     context->image_buffer = SDL_CreateGPUBuffer(device, &image_buffer_info);
 
     SDL_GPUTransferBufferCreateInfo image_transfer_info;
-    SDL_zero(image_transfer_info);
+    YIA_ZERO(image_transfer_info);
     image_transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
     image_transfer_info.size = 4 * 6 * 4 * sizeof(float);
     context->image_transfer = SDL_CreateGPUTransferBuffer(device, &image_transfer_info);
@@ -590,24 +591,24 @@ struct render_context_s* render_gpu_create(SDL_Window* window)
     context->ui_scale = 1.0f;
 
     SDL_GPUBufferCreateInfo plugin_buffer_info;
-    SDL_zero(plugin_buffer_info);
+    YIA_ZERO(plugin_buffer_info);
     plugin_buffer_info.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
     plugin_buffer_info.size = 64 * 6 * 4 * sizeof(float);   /* 64 quad * 6 顶点 * float4 */
     context->plugin_buffer = SDL_CreateGPUBuffer(device, &plugin_buffer_info);
     SDL_GPUTransferBufferCreateInfo plugin_transfer_info;
-    SDL_zero(plugin_transfer_info);
+    YIA_ZERO(plugin_transfer_info);
     plugin_transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
     plugin_transfer_info.size = 64 * 6 * 4 * sizeof(float);
     context->plugin_transfer = SDL_CreateGPUTransferBuffer(device, &plugin_transfer_info);
     context->plugin_item_count = 0;
 
     SDL_GPUBufferCreateInfo shader_buffer_info;
-    SDL_zero(shader_buffer_info);
+    YIA_ZERO(shader_buffer_info);
     shader_buffer_info.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
     shader_buffer_info.size = 64 * 6 * 4 * sizeof(float);
     context->shader_buffer = SDL_CreateGPUBuffer(device, &shader_buffer_info);
     SDL_GPUTransferBufferCreateInfo shader_transfer_info;
-    SDL_zero(shader_transfer_info);
+    YIA_ZERO(shader_transfer_info);
     shader_transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
     shader_transfer_info.size = 64 * 6 * 4 * sizeof(float);
     context->shader_transfer = SDL_CreateGPUTransferBuffer(device, &shader_transfer_info);
@@ -642,7 +643,7 @@ struct render_context_s* render_gpu_create(SDL_Window* window)
 
     /* ---- 采样器 ---- */
     SDL_GPUSamplerCreateInfo sampler_info;
-    SDL_zero(sampler_info);
+    YIA_ZERO(sampler_info);
     sampler_info.min_filter = SDL_GPU_FILTER_LINEAR;
     sampler_info.mag_filter = SDL_GPU_FILTER_LINEAR;
     sampler_info.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
@@ -662,7 +663,7 @@ struct render_context_s* render_gpu_create(SDL_Window* window)
 
     /* ---- 顶点缓冲与传输缓冲 ---- */
     SDL_GPUBufferCreateInfo buffer_info;
-    SDL_zero(buffer_info);
+    YIA_ZERO(buffer_info);
     buffer_info.usage = SDL_GPU_BUFFERUSAGE_VERTEX;
     buffer_info.size = YIA_COLOR_BATCH_MAX_VERTICES * COLOR_VERTEX_FLOATS * sizeof(float);
     context->color_buffer = SDL_CreateGPUBuffer(device, &buffer_info);
@@ -671,7 +672,7 @@ struct render_context_s* render_gpu_create(SDL_Window* window)
     context->text_buffer = SDL_CreateGPUBuffer(device, &buffer_info);
 
     SDL_GPUTransferBufferCreateInfo transfer_info;
-    SDL_zero(transfer_info);
+    YIA_ZERO(transfer_info);
     transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
     transfer_info.size = YIA_COLOR_BATCH_MAX_VERTICES * COLOR_VERTEX_FLOATS * sizeof(float);
     context->color_transfer = SDL_CreateGPUTransferBuffer(device, &transfer_info);
@@ -854,7 +855,7 @@ static int ensure_depth_target(struct render_context_s* context)
     }
 
     SDL_GPUTextureCreateInfo info;
-    SDL_zero(info);
+    YIA_ZERO(info);
     info.type = SDL_GPU_TEXTURETYPE_2D;
     info.format = SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
     info.usage = SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;
@@ -1016,7 +1017,7 @@ void render_gpu_end_frame(struct render_context_s* context)
             void* mapped = SDL_MapGPUTransferBuffer(context->device, context->image_transfer, false);
             if (mapped != NULL)
             {
-                SDL_memcpy(mapped, context->frame_texture_quads,
+                yia_memcpy(mapped, context->frame_texture_quads,
                            (size_t)context->frame_texture_quad_count * 6 * 4 * sizeof(float));
                 SDL_UnmapGPUTransferBuffer(context->device, context->image_transfer);
 
@@ -1096,7 +1097,7 @@ void render_gpu_end_frame(struct render_context_s* context)
 
     /* ---- 渲染通道 ---- */
     SDL_GPUColorTargetInfo target_info;
-    SDL_zero(target_info);
+    YIA_ZERO(target_info);
     target_info.texture = context->swapchain_texture;
     target_info.clear_color.r = context->background_enabled ? context->background_rgb[0] : 0.0f;
     target_info.clear_color.g = context->background_enabled ? context->background_rgb[1] : 0.0f;
@@ -1106,7 +1107,7 @@ void render_gpu_end_frame(struct render_context_s* context)
     target_info.store_op = SDL_GPU_STOREOP_STORE;
 
     SDL_GPUDepthStencilTargetInfo depth_info;
-    SDL_zero(depth_info);
+    YIA_ZERO(depth_info);
     depth_info.texture = context->depth_texture;
     depth_info.clear_depth = 0.0f;
     depth_info.load_op = SDL_GPU_LOADOP_CLEAR;
@@ -1807,7 +1808,7 @@ int render_gpu_create_plugin_shader(struct render_context_s* context, const char
         return -1;
     }
     SDL_GPUVertexAttribute attrs[2];
-    SDL_zero(attrs);
+    YIA_ZERO(attrs);
     attrs[0].location = 0;
     attrs[0].buffer_slot = 0;
     attrs[0].format = SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
@@ -1882,7 +1883,7 @@ SDL_GPUTexture* render_gpu_create_color_texture(struct render_context_s* context
     }
 
     SDL_GPUTextureCreateInfo texture_info;
-    SDL_zero(texture_info);
+    YIA_ZERO(texture_info);
     texture_info.type = SDL_GPU_TEXTURETYPE_2D;
     texture_info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     texture_info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
@@ -1900,7 +1901,7 @@ SDL_GPUTexture* render_gpu_create_color_texture(struct render_context_s* context
     SDL_SetGPUTextureName(context->device, texture, "album_art");
 
     SDL_GPUTransferBufferCreateInfo transfer_info;
-    SDL_zero(transfer_info);
+    YIA_ZERO(transfer_info);
     transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
     transfer_info.size = (Uint32)width * height * 4;
 
@@ -1919,21 +1920,21 @@ SDL_GPUTexture* render_gpu_create_color_texture(struct render_context_s* context
         return NULL;
     }
     /* 行序拷贝（RGBA 输入无行距，直接整块拷） */
-    SDL_memcpy(mapped, rgba, (size_t)width * height * 4);
+    yia_memcpy(mapped, rgba, (size_t)width * height * 4);
     SDL_UnmapGPUTransferBuffer(context->device, transfer);
 
     SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(context->device);
     SDL_GPUCopyPass* copy_pass = SDL_BeginGPUCopyPass(cmd);
 
     SDL_GPUTextureTransferInfo source;
-    SDL_zero(source);
+    YIA_ZERO(source);
     source.transfer_buffer = transfer;
     source.offset = 0;
     source.pixels_per_row = (Uint32)width;
     source.rows_per_layer = (Uint32)height;
 
     SDL_GPUTextureRegion destination;
-    SDL_zero(destination);
+    YIA_ZERO(destination);
     destination.texture = texture;
     destination.w = (Uint32)width;
     destination.h = (Uint32)height;

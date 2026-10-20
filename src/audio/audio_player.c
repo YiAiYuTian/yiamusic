@@ -1,4 +1,5 @@
 ﻿#include "audio/audio_player.h"
+#include "utils/std.h"
 #include "utils/logger.h"
 #include "utils/memory.h"
 
@@ -89,7 +90,7 @@ static int ring_pop(float* ring, int capacity, int* read_index, int* count, floa
             contiguous = want_frames - taken;
         }
 
-        SDL_memcpy(destination + (size_t)taken * YIA_AUDIO_CHANNELS,
+        yia_memcpy(destination + (size_t)taken * YIA_AUDIO_CHANNELS,
                    ring + (size_t)*read_index * YIA_AUDIO_CHANNELS,
                    (size_t)contiguous * YIA_AUDIO_BYTES_PER_FRAME);
         *read_index = (*read_index + contiguous) % capacity;
@@ -111,7 +112,7 @@ static void ring_push(float* ring, int capacity, int* write_index, int* count, c
             contiguous = frames - written;
         }
 
-        SDL_memcpy(ring + (size_t)*write_index * YIA_AUDIO_CHANNELS,
+        yia_memcpy(ring + (size_t)*write_index * YIA_AUDIO_CHANNELS,
                    source + (size_t)written * YIA_AUDIO_CHANNELS,
                    (size_t)contiguous * YIA_AUDIO_BYTES_PER_FRAME);
         *write_index = (*write_index + contiguous) % capacity;
@@ -249,7 +250,7 @@ static void SDLCALL audio_stream_callback(void* userdata, SDL_AudioStream* strea
         if (player->pending_seek >= 0.0)
         {
             /* seek 尚未生效（priming）：输出静音，不标 EOF，不采频谱 */
-            SDL_memset(output, 0, (size_t)want_frames * YIA_AUDIO_BYTES_PER_FRAME);
+            yia_memset(output, 0, (size_t)want_frames * YIA_AUDIO_BYTES_PER_FRAME);
             delivered = want_frames;
         }
         else
@@ -264,7 +265,7 @@ static void SDLCALL audio_stream_callback(void* userdata, SDL_AudioStream* strea
             if (delivered < want_frames)
             {
                 /* 瞬时 underrun 或真实 EOF */
-                SDL_memset(output + (size_t)delivered * YIA_AUDIO_CHANNELS, 0,
+                yia_memset(output + (size_t)delivered * YIA_AUDIO_CHANNELS, 0,
                            (size_t)(want_frames - delivered) * YIA_AUDIO_BYTES_PER_FRAME);
                 if (delivered == 0 && player->end_of_data && player->decoder != NULL)
                 {
@@ -328,7 +329,7 @@ struct audio_player_s* audio_player_create(void)
     SDL_SetAtomicInt(&player->running, 0);
 
     SDL_AudioSpec desired;
-    SDL_zero(desired);
+    YIA_ZERO(desired);
     desired.format = SDL_AUDIO_F32;
     desired.channels = YIA_AUDIO_CHANNELS;
     desired.freq = YIA_AUDIO_SAMPLE_RATE;
@@ -450,7 +451,7 @@ static void refresh_format_locked(struct audio_player_s* player)
     player->fmt_bit_rate = 0;
     player->fmt_sample_rate = 0;
     player->fmt_channels = 0;
-    SDL_strlcpy(player->fmt_codec, "?", sizeof(player->fmt_codec));
+    yia_strlcpy(player->fmt_codec, "?", sizeof(player->fmt_codec));
     if (player->decoder != NULL)
     {
         int bit_rate = 0, sample_rate = 0, channels = 0;
@@ -461,7 +462,7 @@ static void refresh_format_locked(struct audio_player_s* player)
             player->fmt_bit_rate = bit_rate;
             player->fmt_sample_rate = sample_rate;
             player->fmt_channels = channels;
-            SDL_strlcpy(player->fmt_codec, codec != NULL ? codec : "?",
+            yia_strlcpy(player->fmt_codec, codec != NULL ? codec : "?",
                         sizeof(player->fmt_codec));
         }
     }

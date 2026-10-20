@@ -16,6 +16,9 @@ endfunction()
 # ------------------------------------------------------------
 add_library(yia_utils STATIC
     ${CMAKE_CURRENT_SOURCE_DIR}/utils/utils.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/utils/hash.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/utils/array.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/utils/std.c
     ${CMAKE_CURRENT_SOURCE_DIR}/utils/logger.c
     ${CMAKE_CURRENT_SOURCE_DIR}/utils/memory.c)
 yia_module(yia_utils)

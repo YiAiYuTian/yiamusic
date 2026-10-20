@@ -1,4 +1,6 @@
 #include "audio/lyrics.h"
+#include "utils/std.h"
+#include "utils/array.h"
 #include "utils/utils.h"
 #include "utils/memory.h"
 #include "utils/logger.h"
@@ -22,9 +24,11 @@ struct lyrics_line_s
 
 struct lyrics_s
 {
-    struct lyrics_line_s* lines;
-    int count;
+    yia_array_t lines;   /* struct lyrics_line_s */
 };
+
+#define LYRICS_LINES(l) ((struct lyrics_line_s*)yia_array_data(&(l)->lines))
+#define LYRICS_COUNT(l) yia_array_count(&(l)->lines)
 
 /* ---------- 编码处理 ---------- */
 
@@ -136,7 +140,7 @@ static int parse_time_stamp(const char* text, double* out_seconds, int* out_cons
 /* 判断括号段是否为 [offset:...] 标签，是则输出毫秒偏移 */
 static int parse_offset_tag(const char* text, int length, double* out_offset_ms)
 {
-    if (length < 9 || SDL_strncasecmp(text, "[offset:", 8) != 0 || text[length - 1] != ']')
+    if (length < 9 || yia_strncasecmp(text, "[offset:", 8) != 0 || text[length - 1] != ']')
     {
         return 0;
     }
@@ -147,7 +151,7 @@ static int parse_offset_tag(const char* text, int length, double* out_offset_ms)
     {
         return 0;
     }
-    SDL_memcpy(value, text + 8, (size_t)value_length);
+    yia_memcpy(value, text + 8, (size_t)value_length);
     value[value_length] = '\0';
 
     *out_offset_ms = SDL_atof(value);
@@ -251,7 +255,7 @@ static int parse_angle_time(const char* text, int length, double* out_seconds)
         return 0;
     }
     char buffer[64];
-    SDL_memcpy(buffer, text, (size_t)length);
+    yia_memcpy(buffer, text, (size_t)length);
     buffer[0] = '[';
     buffer[length - 1] = ']';
     buffer[length] = '\0';
@@ -296,7 +300,7 @@ static void parse_word_tags(const char* body, int length,
                         char* copy = (char*)yia_malloc((size_t)seg_len + 1);
                         if (copy != NULL)
                         {
-                            SDL_memcpy(copy, body + segment_start, (size_t)seg_len);
+                            yia_memcpy(copy, body + segment_start, (size_t)seg_len);
                             copy[seg_len] = '\0';
                             int clean_len = strip_word_tags_inplace(copy, seg_len);
                             if (clean_len > 0)
@@ -327,7 +331,7 @@ static void parse_word_tags(const char* body, int length,
         char* copy = (char*)yia_malloc((size_t)seg_len + 1);
         if (copy != NULL)
         {
-            SDL_memcpy(copy, body + segment_start, (size_t)seg_len);
+            yia_memcpy(copy, body + segment_start, (size_t)seg_len);
             copy[seg_len] = '\0';
             int clean_len = strip_word_tags_inplace(copy, seg_len);
             if (clean_len > 0)
@@ -350,23 +354,21 @@ static void append_line(struct lyrics_s* lyrics, double time, const char* text, 
 {
     trim_spaces(&text, &length);
 
-    struct lyrics_line_s* grown = (struct lyrics_line_s*)yia_realloc(
-        lyrics->lines, (size_t)(lyrics->count + 1) * sizeof(struct lyrics_line_s));
-    if (grown == NULL)
-    {
-        return;
-    }
-    lyrics->lines = grown;
-
     char* copy = (char*)yia_malloc((size_t)length + 1);
     if (copy == NULL)
     {
         return;
     }
-    SDL_memcpy(copy, text, (size_t)length);
+    yia_memcpy(copy, text, (size_t)length);
     copy[length] = '\0';
 
-    struct lyrics_line_s* line = &lyrics->lines[lyrics->count];
+    struct lyrics_line_s* line = (struct lyrics_line_s*)yia_array_push(&lyrics->lines);
+    if (line == NULL)
+    {
+        yia_free(copy);
+        return;
+    }
+
     line->time = time;
     line->text = copy;
     line->words = NULL;
@@ -385,22 +387,22 @@ static void append_line(struct lyrics_s* lyrics, double time, const char* text, 
             line->word_count = word_count;
         }
     }
-    lyrics->count++;
 }
 
 /* 按时间排序（插入排序，行数小） */
 static void sort_lines(struct lyrics_s* lyrics)
 {
-    for (int i = 1; i < lyrics->count; i++)
+    struct lyrics_line_s* lines = LYRICS_LINES(lyrics);
+    for (int i = 1; i < LYRICS_COUNT(lyrics); i++)
     {
-        struct lyrics_line_s key = lyrics->lines[i];
+        struct lyrics_line_s key = lines[i];
         int j = i - 1;
-        while (j >= 0 && lyrics->lines[j].time > key.time)
+        while (j >= 0 && lines[j].time > key.time)
         {
-            lyrics->lines[j + 1] = lyrics->lines[j];
+            lines[j + 1] = lines[j];
             j--;
         }
-        lyrics->lines[j + 1] = key;
+        lines[j + 1] = key;
     }
 }
 
@@ -415,8 +417,8 @@ struct lyrics_s* lyrics_load(const char* audio_path)
 
     /* 同目录同名 .lrc */
     char lrc_path[1024];
-    SDL_strlcpy(lrc_path, audio_path, sizeof(lrc_path));
-    int length = (int)SDL_strlen(lrc_path);
+    yia_strlcpy(lrc_path, audio_path, sizeof(lrc_path));
+    int length = (int)yia_strlen(lrc_path);
     while (length > 0 && lrc_path[length - 1] != '.' && lrc_path[length - 1] != '/' && lrc_path[length - 1] != '\\')
     {
         length--;
@@ -425,10 +427,10 @@ struct lyrics_s* lyrics_load(const char* audio_path)
     {
         return NULL;
     }
-    SDL_strlcpy(lrc_path + length, "lrc", sizeof(lrc_path) - (size_t)length);
+    yia_strlcpy(lrc_path + length, "lrc", sizeof(lrc_path) - (size_t)length);
 
     size_t file_size = 0;
-    void* raw = SDL_LoadFile(lrc_path, &file_size);
+    void* raw = yia_load_file(lrc_path, &file_size);
     if (raw == NULL)
     {
         return NULL;
@@ -440,7 +442,7 @@ struct lyrics_s* lyrics_load(const char* audio_path)
     {
         /* iconv 结果归 SDL 堆：拷入 yia 缓冲统一所有权后立即归还 */
         text_utf8 = yia_strdup(converted);
-        SDL_free(converted);
+        yia_free_platform(converted);
     }
     else
     {
@@ -450,10 +452,10 @@ struct lyrics_s* lyrics_load(const char* audio_path)
         char* raw_text = (char*)yia_malloc(file_size - offset + 1);
         if (raw_text == NULL)
         {
-            SDL_free(raw);
+            yia_free_platform(raw);
             return NULL;
         }
-        SDL_memcpy(raw_text, bytes + offset, file_size - offset);
+        yia_memcpy(raw_text, bytes + offset, file_size - offset);
         raw_text[file_size - offset] = '\0';
 
         if (utils_utf8_valid(raw_text))
@@ -477,11 +479,17 @@ struct lyrics_s* lyrics_load(const char* audio_path)
             }
         }
     }
-    SDL_free(raw);
+    yia_free_platform(raw);
 
     struct lyrics_s* lyrics = (struct lyrics_s*)yia_calloc(1, sizeof(struct lyrics_s));
     if (lyrics == NULL)
     {
+        yia_free(text_utf8);
+        return NULL;
+    }
+    if (yia_array_init(&lyrics->lines, sizeof(struct lyrics_line_s)) != 0)
+    {
+        yia_free(lyrics);
         yia_free(text_utf8);
         return NULL;
     }
@@ -490,8 +498,8 @@ struct lyrics_s* lyrics_load(const char* audio_path)
     char* cursor = text_utf8;
     while (cursor != NULL && *cursor != '\0')
     {
-        char* line_end = SDL_strchr(cursor, '\n');
-        int line_length = line_end != NULL ? (int)(line_end - cursor) : (int)SDL_strlen(cursor);
+        char* line_end = yia_strchr(cursor, '\n');
+        int line_length = line_end != NULL ? (int)(line_end - cursor) : (int)yia_strlen(cursor);
 
         /* 去掉行尾 \r */
         while (line_length > 0 && (cursor[line_length - 1] == '\r' || cursor[line_length - 1] == ' '))
@@ -564,15 +572,15 @@ struct lyrics_s* lyrics_load(const char* audio_path)
 
     yia_free(text_utf8);
 
-    if (lyrics->count == 0)
+    if (LYRICS_COUNT(lyrics) == 0)
     {
-        yia_free(lyrics->lines);
+        yia_array_free(&lyrics->lines);
         yia_free(lyrics);
         return NULL;
     }
 
     sort_lines(lyrics);
-    LOG_INFO("lyrics: 已加载 %s（%d 行）", lrc_path, lyrics->count);
+    LOG_INFO("lyrics: 已加载 %s（%d 行）", lrc_path, LYRICS_COUNT(lyrics));
 
     return lyrics;
 }
@@ -583,56 +591,56 @@ void lyrics_destroy(struct lyrics_s* lyrics)
     {
         return;
     }
-    for (int i = 0; i < lyrics->count; i++)
+    for (int i = 0; i < LYRICS_COUNT(lyrics); i++)
     {
-        yia_free(lyrics->lines[i].text);
-        for (int w = 0; w < lyrics->lines[i].word_count; w++)
+        yia_free(LYRICS_LINES(lyrics)[i].text);
+        for (int w = 0; w < LYRICS_LINES(lyrics)[i].word_count; w++)
         {
-            yia_free(lyrics->lines[i].words[w].text);
+            yia_free(LYRICS_LINES(lyrics)[i].words[w].text);
         }
-        yia_free(lyrics->lines[i].words);
+        yia_free(LYRICS_LINES(lyrics)[i].words);
     }
-    yia_free(lyrics->lines);
+    yia_array_free(&lyrics->lines);
     yia_free(lyrics);
 }
 
 int lyrics_line_count(const struct lyrics_s* lyrics)
 {
-    return lyrics != NULL ? lyrics->count : 0;
+    return lyrics != NULL ? LYRICS_COUNT(lyrics) : 0;
 }
 
 double lyrics_line_time(const struct lyrics_s* lyrics, int index)
 {
-    if (lyrics == NULL || index < 0 || index >= lyrics->count)
+    if (lyrics == NULL || index < 0 || index >= LYRICS_COUNT(lyrics))
     {
         return 0.0;
     }
-    return lyrics->lines[index].time;
+    return LYRICS_LINES(lyrics)[index].time;
 }
 
 const char* lyrics_line_text(const struct lyrics_s* lyrics, int index)
 {
-    if (lyrics == NULL || index < 0 || index >= lyrics->count)
+    if (lyrics == NULL || index < 0 || index >= LYRICS_COUNT(lyrics))
     {
         return "";
     }
-    return lyrics->lines[index].text;
+    return LYRICS_LINES(lyrics)[index].text;
 }
 
 int lyrics_find_line(const struct lyrics_s* lyrics, double position)
 {
-    if (lyrics == NULL || lyrics->count == 0 || position < lyrics->lines[0].time)
+    if (lyrics == NULL || LYRICS_COUNT(lyrics) == 0 || position < LYRICS_LINES(lyrics)[0].time)
     {
         return -1;
     }
 
     int low = 0;
-    int high = lyrics->count - 1;
+    int high = LYRICS_COUNT(lyrics) - 1;
     int result = 0;
     while (low <= high)
     {
         int mid = (low + high) / 2;
-        if (lyrics->lines[mid].time <= position)
+        if (LYRICS_LINES(lyrics)[mid].time <= position)
         {
             result = mid;
             low = mid + 1;
@@ -647,29 +655,29 @@ int lyrics_find_line(const struct lyrics_s* lyrics, double position)
 
 int lyrics_word_count(const struct lyrics_s* lyrics, int index)
 {
-    if (lyrics == NULL || index < 0 || index >= lyrics->count)
+    if (lyrics == NULL || index < 0 || index >= LYRICS_COUNT(lyrics))
     {
         return 0;
     }
-    return lyrics->lines[index].word_count;
+    return LYRICS_LINES(lyrics)[index].word_count;
 }
 
 double lyrics_word_time(const struct lyrics_s* lyrics, int index, int word)
 {
-    if (lyrics == NULL || index < 0 || index >= lyrics->count ||
-        word < 0 || word >= lyrics->lines[index].word_count)
+    if (lyrics == NULL || index < 0 || index >= LYRICS_COUNT(lyrics) ||
+        word < 0 || word >= LYRICS_LINES(lyrics)[index].word_count)
     {
         return 0.0;
     }
-    return lyrics->lines[index].words[word].time;
+    return LYRICS_LINES(lyrics)[index].words[word].time;
 }
 
 const char* lyrics_word_text(const struct lyrics_s* lyrics, int index, int word)
 {
-    if (lyrics == NULL || index < 0 || index >= lyrics->count ||
-        word < 0 || word >= lyrics->lines[index].word_count)
+    if (lyrics == NULL || index < 0 || index >= LYRICS_COUNT(lyrics) ||
+        word < 0 || word >= LYRICS_LINES(lyrics)[index].word_count)
     {
         return "";
     }
-    return lyrics->lines[index].words[word].text;
+    return LYRICS_LINES(lyrics)[index].words[word].text;
 }

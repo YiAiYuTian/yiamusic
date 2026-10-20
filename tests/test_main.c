@@ -7,6 +7,8 @@
 #include <SDL3/SDL.h>
 
 #include "audio/lyrics.h"
+#include "utils/hash.h"
+#include "utils/array.h"
 #include "app/theme.h"
 #include "config/config.h"
 #include "config/settings.h"
@@ -347,6 +349,77 @@ static void test_lyrics_parse(void)
     remove(lrc);
 }
 
+static void test_utils_containers(void)
+{
+    yia_strmap_t* sm = yia_strmap_create(4);
+    CHECK(sm != NULL);
+    if (sm != NULL)
+    {
+        for (int i = 0; i < 200; i++)
+        {
+            char key[32];
+            snprintf(key, sizeof(key), "key-%d", i);
+            CHECK(yia_strmap_put(sm, key, (void*)(intptr_t)(i + 1)) == 1);
+        }
+        CHECK(yia_strmap_count(sm) == 200);
+        CHECK((intptr_t)yia_strmap_get(sm, "key-77") == 78);
+        CHECK(yia_strmap_remove(sm, "key-77") == 1);
+        CHECK(yia_strmap_get(sm, "key-77") == NULL);
+        CHECK(yia_strmap_count(sm) == 199);
+        yia_strmap_destroy(sm);
+    }
+
+    yia_u64map_t* um = yia_u64map_create(4);
+    CHECK(um != NULL);
+    if (um != NULL)
+    {
+        for (uint64_t i = 0; i < 500; i++)
+        {
+            CHECK(yia_u64map_put(um, i * 17 + 3, (void*)(uintptr_t)(i + 1)) == 1);
+        }
+        CHECK(yia_u64map_count(um) == 500);
+        CHECK((uintptr_t)yia_u64map_get(um, 77 * 17 + 3) == 78);
+        CHECK(yia_u64map_remove(um, 77 * 17 + 3) == 1);
+        CHECK(yia_u64map_get(um, 77 * 17 + 3) == NULL);
+        yia_u64map_destroy(um);
+    }
+
+    yia_array_t arr;
+    CHECK(yia_array_init(&arr, sizeof(int)) == 0);
+    for (int i = 0; i < 1000; i++)
+    {
+        int* value = (int*)yia_array_push(&arr);
+        CHECK(value != NULL);
+        if (value != NULL)
+        {
+            *value = i;
+        }
+    }
+    CHECK(yia_array_count(&arr) == 1000);
+    CHECK(*(int*)yia_array_at(&arr, 999) == 999);
+    yia_array_clear(&arr);
+    CHECK(yia_array_count(&arr) == 0);
+    yia_array_free(&arr);
+}
+
+static void test_utils_scan(void)
+{
+    const char* dir = "yia_scan_test";
+    SDL_CreateDirectory(dir);
+    write_file("yia_scan_test/a.mp3", "");
+
+    char** paths = NULL;
+    int count = 0;
+    CHECK(utils_scan_path(dir, &paths, &count) == 1);
+    CHECK(count == 1);
+    CHECK(utils_scan_path(dir, &paths, &count) == 0);
+    CHECK(count == 1);
+    utils_free_path_list(paths, count);
+
+    SDL_RemovePath("yia_scan_test/a.mp3");
+    SDL_RemovePath(dir);
+}
+
 /* ---------- UI 节点库（yia_ui.h） ---------- */
 
 static float g_ui_test_layer = -1.0f;
@@ -482,6 +555,8 @@ int main(void)
     test_theme_contrast();
     test_settings_roundtrip();
     test_lyrics_parse();
+    test_utils_containers();
+    test_utils_scan();
     test_ui_nodes();
 
     if (g_failures == 0)

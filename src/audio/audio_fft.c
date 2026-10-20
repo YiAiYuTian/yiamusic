@@ -1,4 +1,5 @@
 #include "audio/audio_fft.h"
+#include "utils/std.h"
 #include "utils/memory.h"
 
 #include <math.h>
@@ -386,7 +387,7 @@ void audio_fft_push_samples(struct audio_fft_s* analyzer, const float* interleav
         {
             analyze_window(analyzer);
             /* 滑动：保留后一半 */
-            SDL_memmove(analyzer->window_samples,
+            yia_memmove(analyzer->window_samples,
                         analyzer->window_samples + hop,
                         (size_t)hop * sizeof(float));
             analyzer->window_fill = hop;
@@ -402,7 +403,7 @@ void audio_fft_mark_idle(struct audio_fft_s* analyzer, double delta_seconds)
     }
     (void)delta_seconds;
     /* 无新数据：清空瞬时值，update 会自然把平滑值衰减到 0 */
-    SDL_memset(analyzer->raw_values, 0, (size_t)analyzer->bar_count * sizeof(float));
+    yia_memset(analyzer->raw_values, 0, (size_t)analyzer->bar_count * sizeof(float));
 }
 
 void audio_fft_update(struct audio_fft_s* analyzer, double delta_seconds, float attack, float release)
@@ -507,11 +508,11 @@ void audio_fft_reset(struct audio_fft_s* analyzer)
     {
         return;
     }
-    SDL_memset(analyzer->window_samples, 0, (size_t)analyzer->fft_size * sizeof(float));
+    yia_memset(analyzer->window_samples, 0, (size_t)analyzer->fft_size * sizeof(float));
     analyzer->window_fill = 0;
     analyzer->waveform_head = 0;
     analyzer->waveform_count = 0;
-    SDL_memset(analyzer->raw_values, 0, (size_t)analyzer->bar_count * sizeof(float));
+    yia_memset(analyzer->raw_values, 0, (size_t)analyzer->bar_count * sizeof(float));
     for (int bar = 0; bar < analyzer->bar_count; bar++)
     {
         analyzer->bars[bar] = 0.0f;

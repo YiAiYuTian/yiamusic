@@ -80,7 +80,7 @@ void ui_lyrics_fx_set(int fx)
     if (api != NULL)
     {
         char value[16];
-        SDL_snprintf(value, sizeof(value), "%d", fx);
+        snprintf(value, sizeof(value), "%d", fx);
         api->config_set(host, "builtin_ui.lyrics_fx", value);
     }
 }

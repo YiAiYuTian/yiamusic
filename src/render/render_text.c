@@ -1,7 +1,10 @@
 ﻿#include "render/render_text.h"
+#include "utils/std.h"
 #include "utils/logger.h"
 #include "utils/memory.h"
 #include "render/render_gpu.h"
+#include "utils/array.h"
+#include "utils/hash.h"
 #include "utils/utils.h"
 
 #include <SDL3_ttf/SDL_ttf.h>
@@ -12,8 +15,8 @@
 #define YIA_ATLAS_STATIC_PAGES    2     /* 静态 UI 字形页（歌名/按钮/提示等），永不淘汰 */
 #define YIA_ATLAS_DYNAMIC_PAGES   4     /* 动态字形页（滚动歌词），满时淘汰最旧动态页 */
 #define YIA_ATLAS_PAGE_COUNT      (YIA_ATLAS_STATIC_PAGES + YIA_ATLAS_DYNAMIC_PAGES)
-#define YIA_GLYPH_TABLE_SIZE      16384 /* 2 的幂，开放寻址 */
 #define YIA_ATLAS_PADDING         3   /* 字形四周透明边，避免线性采样/旧页残留渗色 */
+#define YIA_GLYPH_BASE_SIZE       64  /* 字形只按这一档栅格化，所有字号 GPU 缩放 */
 
 struct glyph_entry_s
 {
@@ -49,7 +52,7 @@ struct text_context_s
 {
     SDL_GPUDevice* device;
     TTF_Font* font;
-    Uint8* font_data;      /* SDL_IOFromConstMem 引用的内存必须保持存活 */
+    Uint8* font_data;      /* yia_io_from_memory 引用的内存必须保持存活 */
 
     /* 字形级回退字体（TTF_AddFallbackFont 注册，按序自动回退） */
     TTF_Font* fallback_fonts[YIA_MAX_FALLBACK_FONTS];
@@ -69,7 +72,7 @@ struct text_context_s
     Uint32 current_size;
     float current_ascender;
 
-    struct glyph_entry_s glyphs[YIA_GLYPH_TABLE_SIZE];
+    yia_u64map_t* glyphs;   /* codepoint -> glyph_entry_s* */
     int glyph_count;
 
     /* 待上传队列 */
@@ -80,15 +83,6 @@ struct text_context_s
     int pending_pixels_used;
     int pending_pixels_capacity;
 };
-
-static Uint32 glyph_hash(Uint32 codepoint, Uint32 size)
-{
-    Uint32 hash = codepoint * 0x9E3779B9u + size * 0x85EBCA6Bu;
-    hash ^= hash >> 15;
-    hash *= 0x2545F491u;
-    hash ^= hash >> 13;
-    return hash & (YIA_GLYPH_TABLE_SIZE - 1);
-}
 
 /* 空白/全角空格：只保留 advance，不栅格化，避免字体缺字时出现方块 */
 static int text_is_space(Uint32 cp)
@@ -103,27 +97,6 @@ static int text_is_invisible(Uint32 cp)
     return cp == 0x200B || cp == 0x200C || cp == 0x200D || cp == 0xFEFF ||
            (cp >= 0xFE00 && cp <= 0xFE0F) || cp < 0x20;
 }
-/* 字形基档量化：UI/歌词的字号在有限档位内栅格化，绘制时 GPU 按目标字号缩放。
-   连续变化/多个相近字号复用同一基档位图，不再逐字号 FreeType 栅格化（动态
-   字号动画零 miss 掉帧）。平局取大档（target <= base，偏向下缩放质量更好）。 */
-static Uint32 quantize_glyph_size(float size_px)
-{
-    static const Uint32 tiers[] = { 12, 14, 16, 20, 24, 26, 28, 32, 40, 48, 56, 64, 80, 96, 128 };
-    float best_distance = 1e9f;
-    Uint32 best_tier = 16;
-    for (int i = 0; i < (int)SDL_arraysize(tiers); i++)
-    {
-        float distance = fabsf(size_px - (float)tiers[i]);
-        if (distance < best_distance - 0.01f ||
-            (fabsf(distance - best_distance) < 0.01f && tiers[i] > best_tier))
-        {
-            best_distance = distance;
-            best_tier = tiers[i];
-        }
-    }
-    return best_tier;
-}
-
 /* ---------- 字体加载 ---------- */
 
 static const char* const fallback_fonts[] =
@@ -146,24 +119,24 @@ static const char* const fallback_fonts[] =
 static int load_font_ttf(const char* path, TTF_Font** out_font, Uint8** out_data)
 {
     size_t file_size = 0;
-    Uint8* data = (Uint8*)SDL_LoadFile(path, &file_size);
+    Uint8* data = (Uint8*)yia_load_file(path, &file_size);
     if (data == NULL || file_size == 0)
     {
         return -1;
     }
 
-    SDL_IOStream* io = SDL_IOFromConstMem(data, (Sint64)file_size);
+    SDL_IOStream* io = yia_io_from_memory(data, (Sint64)file_size);
     if (io == NULL)
     {
-        SDL_free(data);
+        yia_free_platform(data);
         return -1;
     }
     /* closeio=true：字体关闭时 io 一并关闭；data 由调用方持有（destroy 释放） */
     *out_font = TTF_OpenFontIO(io, true, 16.0f);
     if (*out_font == NULL)
     {
-        SDL_CloseIO(io);
-        SDL_free(data);
+        yia_io_close(io);
+        yia_free_platform(data);
         return -1;
     }
     *out_data = data;
@@ -175,7 +148,7 @@ static int load_font_ttf(const char* path, TTF_Font** out_font, Uint8** out_data
 static int create_atlas(struct text_context_s* context)
 {
     SDL_GPUTextureCreateInfo texture_info;
-    SDL_zero(texture_info);
+    YIA_ZERO(texture_info);
     texture_info.type = SDL_GPU_TEXTURETYPE_2D_ARRAY;
     texture_info.format = SDL_GPU_TEXTUREFORMAT_R8_UNORM;
     texture_info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
@@ -196,7 +169,7 @@ static int create_atlas(struct text_context_s* context)
 
     /* 整图清零（创建后的纹理内容未定义） */
     SDL_GPUTransferBufferCreateInfo transfer_info;
-    SDL_zero(transfer_info);
+    YIA_ZERO(transfer_info);
     transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
     transfer_info.size = YIA_ATLAS_SIZE * YIA_ATLAS_SIZE;
 
@@ -207,14 +180,14 @@ static int create_atlas(struct text_context_s* context)
     }
 
     Uint8* mapped = (Uint8*)SDL_MapGPUTransferBuffer(context->device, transfer, false);
-    SDL_memset(mapped, 0, (size_t)YIA_ATLAS_SIZE * YIA_ATLAS_SIZE);
+    yia_memset(mapped, 0, (size_t)YIA_ATLAS_SIZE * YIA_ATLAS_SIZE);
     SDL_UnmapGPUTransferBuffer(context->device, transfer);
 
     SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(context->device);
     SDL_GPUCopyPass* copy_pass = SDL_BeginGPUCopyPass(cmd);
 
     SDL_GPUTextureTransferInfo source;
-    SDL_zero(source);
+    YIA_ZERO(source);
     source.transfer_buffer = transfer;
     source.offset = 0;
     source.pixels_per_row = YIA_ATLAS_SIZE;
@@ -223,7 +196,7 @@ static int create_atlas(struct text_context_s* context)
     for (int layer = 0; layer < YIA_ATLAS_PAGE_COUNT; layer++)
     {
         SDL_GPUTextureRegion destination;
-        SDL_zero(destination);
+        YIA_ZERO(destination);
         destination.texture = context->atlas;
         destination.layer = (Uint32)layer;   /* 2D 数组：layer 才是层索引（z 为 3D 深度偏移） */
         destination.w = YIA_ATLAS_SIZE;
@@ -275,41 +248,61 @@ static int ensure_pending_space(struct text_context_s* context, int pixel_bytes)
 
 /* ---------- 字形缓存 ---------- */
 
-static struct glyph_entry_s* glyph_table_find(struct text_context_s* context, Uint32 codepoint, Uint32 size)
+static struct glyph_entry_s* glyph_table_find(struct text_context_s* context,
+                                               Uint32 codepoint, Uint32 size)
 {
-    Uint32 slot = glyph_hash(codepoint, size);
-    for (int probe = 0; probe < YIA_GLYPH_TABLE_SIZE; probe++)
+    (void)size;   /* 单基档栅格化：key 只由 codepoint 决定 */
+    if (context->glyphs == NULL)
     {
-        struct glyph_entry_s* entry = &context->glyphs[(slot + (Uint32)probe) & (YIA_GLYPH_TABLE_SIZE - 1)];
-        if (!entry->used)
-        {
-            return NULL;
-        }
-        if (entry->codepoint == codepoint && entry->size == size)
-        {
-            return entry;
-        }
+        return NULL;
     }
-    return NULL;
+    return (struct glyph_entry_s*)yia_u64map_get(context->glyphs, (uint64_t)codepoint);
 }
 
 /* 淘汰单个图集页：清掉引用该页的全部字形表项并重置页游标（LRU 粒度 = 整页）。
  * 旧字形不再被引用（其图集区域可能被新字形覆盖，但不会再有绘制指向它）。 */
-static void glyph_evict_page(struct text_context_s* context, int page)
+struct glyph_evict_ctx_s
 {
-    int kept = 0;
-    for (int i = 0; i < YIA_GLYPH_TABLE_SIZE; i++)
+    int page;
+    yia_array_t keys;   /* uint64_t */
+};
+
+static void glyph_collect_evicted(uint64_t key, void* value, void* user)
+{
+    struct glyph_entry_s* entry = (struct glyph_entry_s*)value;
+    struct glyph_evict_ctx_s* ctx = (struct glyph_evict_ctx_s*)user;
+    if (entry != NULL && (int)entry->atlas_page == ctx->page)
     {
-        if (context->glyphs[i].used && (int)context->glyphs[i].atlas_page == page)
+        uint64_t* slot = (uint64_t*)yia_array_push(&ctx->keys);
+        if (slot != NULL)
         {
-            context->glyphs[i].used = 0;
-        }
-        else if (context->glyphs[i].used)
-        {
-            kept++;
+            *slot = key;
         }
     }
-    context->glyph_count = kept;
+}
+
+static void glyph_evict_page(struct text_context_s* context, int page)
+{
+    if (context->glyphs == NULL)
+    {
+        return;
+    }
+    struct glyph_evict_ctx_s ctx;
+    ctx.page = page;
+    yia_array_init(&ctx.keys, sizeof(uint64_t));
+    yia_u64map_foreach(context->glyphs, glyph_collect_evicted, &ctx);
+    for (int i = 0; i < yia_array_count(&ctx.keys); i++)
+    {
+        uint64_t key = *(uint64_t*)yia_array_at(&ctx.keys, i);
+        struct glyph_entry_s* entry = (struct glyph_entry_s*)yia_u64map_get(context->glyphs, key);
+        if (entry != NULL)
+        {
+            yia_u64map_remove(context->glyphs, key);
+            yia_free(entry);
+        }
+    }
+    yia_array_free(&ctx.keys);
+    context->glyph_count = yia_u64map_count(context->glyphs);
     context->pack_x[page] = 0;
     context->pack_y[page] = 0;
     context->pack_row_height[page] = 0;
@@ -369,21 +362,26 @@ static int select_page(struct text_context_s* context, int dynamic, int glyph_he
 
 static struct glyph_entry_s* glyph_table_insert(struct text_context_s* context, Uint32 codepoint, Uint32 size)
 {
-    Uint32 slot = glyph_hash(codepoint, size);
-    for (int probe = 0; probe < YIA_GLYPH_TABLE_SIZE; probe++)
+    if (context->glyphs == NULL)
     {
-        struct glyph_entry_s* entry = &context->glyphs[(slot + (Uint32)probe) & (YIA_GLYPH_TABLE_SIZE - 1)];
-        if (!entry->used)
-        {
-            SDL_zero(*entry);
-            entry->used = 1;
-            entry->codepoint = codepoint;
-            entry->size = size;
-            context->glyph_count++;
-            return entry;
-        }
+        return NULL;
     }
-    return NULL;   /* 表满 */
+    struct glyph_entry_s* entry = (struct glyph_entry_s*)yia_calloc(1, sizeof(*entry));
+    if (entry == NULL)
+    {
+        return NULL;
+    }
+    entry->used = 1;
+    entry->codepoint = codepoint;
+    entry->size = size;
+    entry->atlas_page = 0xFFFFFFFFu;
+    if (yia_u64map_put(context->glyphs, (uint64_t)codepoint, entry) < 0)
+    {
+        yia_free(entry);
+        return NULL;
+    }
+    context->glyph_count = yia_u64map_count(context->glyphs);
+    return entry;
 }
 
 static int set_face_size(struct text_context_s* context, Uint32 size)
@@ -407,6 +405,24 @@ static int set_face_size(struct text_context_s* context, Uint32 size)
     return 0;
 }
 
+static void glyph_free_entry(uint64_t key, void* value, void* user)
+{
+    (void)key;
+    (void)user;
+    yia_free(value);
+}
+
+static void glyph_discard(struct text_context_s* context, struct glyph_entry_s* entry)
+{
+    if (entry == NULL)
+    {
+        return;
+    }
+    yia_u64map_remove(context->glyphs, (uint64_t)entry->codepoint);
+    yia_free(entry);
+    context->glyph_count = yia_u64map_count(context->glyphs);
+}
+
 /* 光栅化一个字形并打包进图集，返回缓存项（失败返回 NULL） */
 static struct glyph_entry_s* rasterize_glyph(struct text_context_s* context, Uint32 codepoint,
                                            Uint32 size, int dynamic)
@@ -414,22 +430,14 @@ static struct glyph_entry_s* rasterize_glyph(struct text_context_s* context, Uin
     struct glyph_entry_s* entry = glyph_table_insert(context, codepoint, size);
     if (entry == NULL)
     {
-        /* 字形表耗尽：淘汰动态区最旧页释放表项（静态 UI 页受保护） */
-        LOG_WARN(SDL_LOG_CATEGORY_APPLICATION,
-                 "render_text: 字形表耗尽（U+%04X size %u），淘汰动态最旧页", codepoint, size);
-        glyph_evict_page(context, evict_candidate_page(context, 1));
-        entry = glyph_table_insert(context, codepoint, size);
-        if (entry == NULL)
-        {
-            return NULL;
-        }
+        return NULL;
     }
 
     if (set_face_size(context, size) != 0)
     {
         LOG_WARN(SDL_LOG_CATEGORY_APPLICATION,
                  "render_text: 主字体设尺寸失败（U+%04X size %u）", codepoint, size);
-        entry->used = 0;
+        glyph_discard(context, entry);
         return NULL;
     }
 
@@ -440,7 +448,7 @@ static struct glyph_entry_s* rasterize_glyph(struct text_context_s* context, Uin
     {
         LOG_WARN(SDL_LOG_CATEGORY_APPLICATION,
                  "render_text: 无字形（U+%04X size %u）", codepoint, size);
-        entry->used = 0;
+        glyph_discard(context, entry);
         return NULL;
     }
 
@@ -473,7 +481,7 @@ static struct glyph_entry_s* rasterize_glyph(struct text_context_s* context, Uin
     {
         LOG_WARN(SDL_LOG_CATEGORY_APPLICATION,
                  "render_text: 字形渲染失败（U+%04X size %u）", codepoint, size);
-        entry->used = 0;
+        glyph_discard(context, entry);
         return NULL;
     }
 
@@ -483,7 +491,7 @@ static struct glyph_entry_s* rasterize_glyph(struct text_context_s* context, Uin
                  "render_text: 字形面格式意外（U+%04X, format %s）", codepoint,
                  SDL_GetPixelFormatName(surface->format));
         SDL_DestroySurface(surface);
-        entry->used = 0;
+        glyph_discard(context, entry);
         return NULL;
     }
 
@@ -507,15 +515,6 @@ static struct glyph_entry_s* rasterize_glyph(struct text_context_s* context, Uin
     entry->height = (float)glyph_height;
 
     int page = select_page(context, dynamic, glyph_height);
-    if (!entry->used)
-    {
-        /* 选中页恰被淘汰时可能连带清掉本条目：重新插入后再打包 */
-        entry = glyph_table_insert(context, codepoint, size);
-        if (entry == NULL)
-        {
-            return NULL;
-        }
-    }
     int* page_x = &context->pack_x[page];
     int* page_y = &context->pack_y[page];
     int* page_row_h = &context->pack_row_height[page];
@@ -535,19 +534,13 @@ static struct glyph_entry_s* rasterize_glyph(struct text_context_s* context, Uin
         LOG_WARN(SDL_LOG_CATEGORY_APPLICATION,
                  "render_text: 页 %d 打包失败（U+%04X size %u），整页淘汰", page, codepoint, size);
         glyph_evict_page(context, page);
-        entry->used = 0;
-        entry = glyph_table_insert(context, codepoint, size);
-        if (entry == NULL)
-        {
-            return NULL;
-        }
         page = select_page(context, dynamic, glyph_height);
         page_x = &context->pack_x[page];
         page_y = &context->pack_y[page];
         page_row_h = &context->pack_row_height[page];
         if (*page_y + cell_h > YIA_ATLAS_SIZE)
         {
-            entry->used = 0;
+            glyph_discard(context, entry);
             return NULL;
         }
     }
@@ -573,7 +566,7 @@ static struct glyph_entry_s* rasterize_glyph(struct text_context_s* context, Uin
     {
         LOG_WARN(SDL_LOG_CATEGORY_APPLICATION,
                  "render_text: pending 空间不足（U+%04X size %u）", codepoint, size);
-        entry->used = 0;
+        glyph_discard(context, entry);
         return NULL;
     }
 
@@ -611,7 +604,10 @@ static struct glyph_entry_s* glyph_lookup(struct text_context_s* context, Uint32
     struct glyph_entry_s* entry = glyph_table_find(context, codepoint, size);
     if (entry != NULL)
     {
-        context->page_last_used[entry->atlas_page] = ++context->page_tick;
+        if (entry->atlas_page < YIA_ATLAS_PAGE_COUNT)
+        {
+            context->page_last_used[entry->atlas_page] = ++context->page_tick;
+        }
         return entry;
     }
     return rasterize_glyph(context, codepoint, size, dynamic);
@@ -627,11 +623,18 @@ struct text_context_s* render_text_create(SDL_GPUDevice* device, const char* fon
         return NULL;
     }
     context->device = device;
-
     if (!TTF_Init())
     {
         LOG_ERROR("render_text: SDL3_ttf 初始化失败: %s", SDL_GetError());
 
+        yia_free(context);
+        return NULL;
+    }
+
+    context->glyphs = yia_u64map_create(1024);
+    if (context->glyphs == NULL)
+    {
+        TTF_Quit();
         yia_free(context);
         return NULL;
     }
@@ -684,7 +687,7 @@ struct text_context_s* render_text_create(SDL_GPUDevice* device, const char* fon
         else
         {
             TTF_CloseFont(fallback);
-            SDL_free(data);
+            yia_free_platform(data);
         }
     }
 
@@ -724,10 +727,15 @@ void render_text_destroy(struct text_context_s* context)
     for (int i = 0; i < context->fallback_count; i++)
     {
         TTF_CloseFont(context->fallback_fonts[i]);
-        SDL_free(context->fallback_data[i]);
+        yia_free_platform(context->fallback_data[i]);
     }
     TTF_Quit();
-    SDL_free(context->font_data);
+    yia_free_platform(context->font_data);
+    if (context->glyphs != NULL)
+    {
+        yia_u64map_foreach(context->glyphs, glyph_free_entry, NULL);
+        yia_u64map_destroy(context->glyphs);
+    }
     yia_free(context->pending);
     yia_free(context->pending_pixels);
     yia_free(context);
@@ -746,7 +754,7 @@ static float measure_internal(struct text_context_s* context, const char* text,
         return 0.0f;
     }
 
-    Uint32 size = quantize_glyph_size(size_px);   /* 与绘制同档，保证测量/渲染一致 */
+    Uint32 size = YIA_GLYPH_BASE_SIZE;
     if (set_face_size(context, size) != 0)
     {
         return 0.0f;
@@ -787,7 +795,7 @@ static float draw_internal(struct text_context_s* context, struct render_context
     }
 
     float target_size = size_px;
-    Uint32 size = quantize_glyph_size(size_px);   /* 基档：同一档位共享字形位图 */
+    Uint32 size = YIA_GLYPH_BASE_SIZE;
     if (set_face_size(context, size) != 0)
     {
         return 0.0f;
@@ -918,7 +926,7 @@ void render_text_flush_pending(struct text_context_s* context)
     }
 
     SDL_GPUTransferBufferCreateInfo transfer_info;
-    SDL_zero(transfer_info);
+    YIA_ZERO(transfer_info);
     transfer_info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
     transfer_info.size = (Uint32)context->pending_pixels_used;
 
@@ -931,7 +939,7 @@ void render_text_flush_pending(struct text_context_s* context)
     }
 
     Uint8* mapped = (Uint8*)SDL_MapGPUTransferBuffer(context->device, transfer, false);
-    SDL_memcpy(mapped, context->pending_pixels, (size_t)context->pending_pixels_used);
+    yia_memcpy(mapped, context->pending_pixels, (size_t)context->pending_pixels_used);
     SDL_UnmapGPUTransferBuffer(context->device, transfer);
 
     SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(context->device);
@@ -942,14 +950,14 @@ void render_text_flush_pending(struct text_context_s* context)
         const struct pending_glyph_s* pending = &context->pending[i];
 
         SDL_GPUTextureTransferInfo source;
-        SDL_zero(source);
+        YIA_ZERO(source);
         source.transfer_buffer = transfer;
         source.offset = pending->data_offset;
         source.pixels_per_row = (Uint32)pending->width;
         source.rows_per_layer = (Uint32)pending->height;
 
         SDL_GPUTextureRegion destination;
-        SDL_zero(destination);
+        YIA_ZERO(destination);
         destination.texture = context->atlas;
         destination.layer = (Uint32)pending->atlas_page;   /* 2D 数组：layer 才是层索引 */
         destination.x = (Uint32)pending->atlas_x;
@@ -999,7 +1007,7 @@ static struct text_line_layout_s* line_layout_build(struct text_context_s* conte
     }
 
     float target_size = size_px;
-    Uint32 size = quantize_glyph_size(size_px);   /* 与逐字形绘制同档，位图全复用 */
+    Uint32 size = YIA_GLYPH_BASE_SIZE;
     if (set_face_size(context, size) != 0)
     {
         return NULL;
@@ -1117,10 +1125,10 @@ struct text_line_layout_s* render_text_line_layout_create_ellipsized(struct text
         }
     }
     utils_utf8_prefix(text, lo, buffer, (int)sizeof(buffer));
-    size_t blen = SDL_strlen(buffer);
+    size_t blen = yia_strlen(buffer);
     if (blen + 3 < sizeof(buffer))
     {
-        SDL_strlcat(buffer, "...", (size_t)sizeof(buffer));
+        yia_strlcat(buffer, "...", (size_t)sizeof(buffer));
     }
     return line_layout_build(context, gpu, buffer, size_px, dynamic);
 }

@@ -1,4 +1,5 @@
 ﻿#include "app/app_state.h"
+#include "utils/std.h"
 
 #include "app/app.h"
 #include "app/theme.h"
@@ -22,7 +23,7 @@ void app_state_load_settings(struct app_context_s* app)
     }
 
     char settings_path[YIA_UTILS_MAX_PATH];
-    SDL_snprintf(settings_path, sizeof(settings_path), "%syiamusic.settings", base_path);
+    yia_snprintf(settings_path, sizeof(settings_path), "%syiamusic.settings", base_path);
 
     struct app_settings_s settings;
     if (settings_load(&settings, settings_path) == 0)
@@ -77,7 +78,7 @@ void app_state_save_settings(const struct app_context_s* app)
     }
 
     char path[YIA_UTILS_MAX_PATH];
-    SDL_snprintf(path, sizeof(path), "%syiamusic.settings", base_path);
+    yia_snprintf(path, sizeof(path), "%syiamusic.settings", base_path);
     if (settings_save(&settings, path) != 0)
     {
         LOG_WARN("app: 保存运行时设置失败");
@@ -96,18 +97,18 @@ void app_state_save_playback(const struct app_context_s* app)
         return;
     }
     char state_path[YIA_UTILS_MAX_PATH];
-    SDL_snprintf(state_path, sizeof(state_path), "%syiamusic.state", base_path);
+    yia_snprintf(state_path, sizeof(state_path), "%syiamusic.state", base_path);
 
-    SDL_IOStream* io = SDL_IOFromFile(state_path, "w");
+    SDL_IOStream* io = yia_io_open(state_path, "w");
     if (io == NULL)
     {
         return;
     }
     char line[128];
-    SDL_snprintf(line, sizeof(line), "%d\n%.3f\n", app->current_index,
+    yia_snprintf(line, sizeof(line), "%d\n%.3f\n", app->current_index,
                  audio_player_get_position(app->player));
-    SDL_WriteIO(io, line, SDL_strlen(line));
-    SDL_CloseIO(io);
+    yia_io_write(io, line, yia_strlen(line));
+    yia_io_close(io);
 }
 
 int app_state_restore_playback(struct app_context_s* app)
@@ -122,10 +123,10 @@ int app_state_restore_playback(struct app_context_s* app)
         return 0;
     }
     char state_path[YIA_UTILS_MAX_PATH];
-    SDL_snprintf(state_path, sizeof(state_path), "%syiamusic.state", base_path);
+    yia_snprintf(state_path, sizeof(state_path), "%syiamusic.state", base_path);
 
     size_t size = 0;
-    char* text = SDL_LoadFile(state_path, &size);
+    char* text = yia_load_file(state_path, &size);
     if (text == NULL)
     {
         return 0;
@@ -134,12 +135,12 @@ int app_state_restore_playback(struct app_context_s* app)
 
     int index = SDL_atoi(text);
     double position = 0.0;
-    char* newline = SDL_strchr(text, '\n');
+    char* newline = yia_strchr(text, '\n');
     if (newline != NULL)
     {
         position = SDL_atof(newline + 1);
     }
-    SDL_free(text);
+    yia_free_platform(text);
 
     if (index < 0 || index >= app->playlist_count)
     {

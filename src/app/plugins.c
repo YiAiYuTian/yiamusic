@@ -1,4 +1,5 @@
 #include "app/plugins.h"
+#include "utils/std.h"
 #include "utils/logger.h"
 #include "utils/memory.h"
 #include "app/app.h"
@@ -78,9 +79,9 @@ static void plugin_cfg_flush(void)
         return;
     }
     char tmp_path[YIA_UTILS_MAX_PATH];
-    SDL_snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", g_plugins.cfg_path);
+    yia_snprintf(tmp_path, sizeof(tmp_path), "%s.tmp", g_plugins.cfg_path);
 
-    SDL_IOStream* io = SDL_IOFromFile(tmp_path, "w");
+    SDL_IOStream* io = yia_io_open(tmp_path, "w");
     if (io == NULL)
     {
         LOG_WARN("plugin: 无法写入配置 %s: %s", g_plugins.cfg_path, SDL_GetError());
@@ -90,18 +91,18 @@ static void plugin_cfg_flush(void)
     for (int i = 0; i < g_plugins.cfg_count; i++)
     {
         char line[YIA_UTILS_MAX_PATH + 64];
-        int written = SDL_snprintf(line, sizeof(line), "%s=%s\n",
+        int written = yia_snprintf(line, sizeof(line), "%s=%s\n",
                                    g_plugins.cfg_entries[i].key, g_plugins.cfg_entries[i].value);
         if (written > 0)
         {
-            SDL_WriteIO(io, line, (size_t)written);
+            yia_io_write(io, line, (size_t)written);
         }
     }
-    SDL_CloseIO(io);
-    if (!SDL_RenamePath(tmp_path, g_plugins.cfg_path))
+    yia_io_close(io);
+    if (!yia_path_rename(tmp_path, g_plugins.cfg_path))
     {
         LOG_WARN("plugin: 配置改名失败 %s: %s", g_plugins.cfg_path, SDL_GetError());
-        SDL_RemovePath(tmp_path);
+        yia_path_remove(tmp_path);
     }
 }
 
@@ -113,57 +114,57 @@ static void plugin_cfg_load(void)
     {
         return;
     }
-    SDL_snprintf(g_plugins.cfg_path, sizeof(g_plugins.cfg_path), "%splugins/plugins.cfg", base_path);
+    yia_snprintf(g_plugins.cfg_path, sizeof(g_plugins.cfg_path), "%splugins/plugins.cfg", base_path);
 
-    SDL_IOStream* io = SDL_IOFromFile(g_plugins.cfg_path, "rb");
+    SDL_IOStream* io = yia_io_open(g_plugins.cfg_path, "rb");
     if (io == NULL)
     {
         return;
     }
-    Sint64 file_size = SDL_GetIOSize(io);
+    Sint64 file_size = yia_io_size(io);
     if (file_size <= 0 || file_size > 64 * 1024)
     {
-        SDL_CloseIO(io);
+        yia_io_close(io);
         return;
     }
     char* buffer = (char*)yia_malloc((size_t)file_size + 1);
     if (buffer == NULL)
     {
-        SDL_CloseIO(io);
+        yia_io_close(io);
         return;
     }
-    size_t read_bytes = SDL_ReadIO(io, buffer, (size_t)file_size);
-    SDL_CloseIO(io);
+    size_t read_bytes = yia_io_read(io, buffer, (size_t)file_size);
+    yia_io_close(io);
     buffer[read_bytes] = '\0';
 
     char* line = buffer;
     while (line != NULL && *line != '\0')
     {
-        char* next = SDL_strchr(line, '\n');
+        char* next = yia_strchr(line, '\n');
         if (next != NULL)
         {
             *next = '\0';
             next++;
         }
-        int length = (int)SDL_strlen(line);
+        int length = (int)yia_strlen(line);
         while (length > 0 && (line[length - 1] == '\r' || line[length - 1] == ' ' || line[length - 1] == '\t'))
         {
             line[--length] = '\0';
         }
         if (length > 0 && line[0] != '#' && g_plugins.cfg_count < YIA_PLUGIN_CFG_MAX_ENTRIES)
         {
-            const char* equals = SDL_strchr(line, '=');
+            const char* equals = yia_strchr(line, '=');
             if (equals != NULL && equals != line)
             {
                 int key_length = (int)(equals - line);
-                int value_length = (int)SDL_strlen(equals + 1);
+                int value_length = (int)yia_strlen(equals + 1);
                 char* key_copy = (char*)yia_malloc((size_t)key_length + 1);
                 char* value_copy = (char*)yia_malloc((size_t)value_length + 1);
                 if (key_copy != NULL && value_copy != NULL)
                 {
-                    SDL_memcpy(key_copy, line, (size_t)key_length);
+                    yia_memcpy(key_copy, line, (size_t)key_length);
                     key_copy[key_length] = '\0';
-                    SDL_memcpy(value_copy, equals + 1, (size_t)value_length + 1);
+                    yia_memcpy(value_copy, equals + 1, (size_t)value_length + 1);
                     if (g_plugins.cfg_count >= g_plugins.cfg_capacity)
                     {
                         int new_capacity = g_plugins.cfg_capacity == 0 ? 8 : g_plugins.cfg_capacity * 2;
@@ -225,7 +226,7 @@ static const char* host_config_get(void* host, const char* key, const char* fall
     }
     for (int i = 0; i < g_plugins.cfg_count; i++)
     {
-        if (SDL_strcmp(g_plugins.cfg_entries[i].key, key) == 0)
+        if (yia_strcmp(g_plugins.cfg_entries[i].key, key) == 0)
         {
             return g_plugins.cfg_entries[i].value;
         }
@@ -293,7 +294,7 @@ static void host_config_set(void* host, const char* key, const char* value)
     /* 已存在：原地替换后落盘 */
     for (int i = 0; i < g_plugins.cfg_count; i++)
     {
-        if (SDL_strcmp(g_plugins.cfg_entries[i].key, key) == 0)
+        if (yia_strcmp(g_plugins.cfg_entries[i].key, key) == 0)
         {
             char* new_value = yia_strdup(value);
             if (new_value == NULL)
@@ -349,7 +350,7 @@ static int host_config_delete(void* host, const char* key)
     }
     for (int i = 0; i < g_plugins.cfg_count; i++)
     {
-        if (SDL_strcmp(g_plugins.cfg_entries[i].key, key) != 0)
+        if (yia_strcmp(g_plugins.cfg_entries[i].key, key) != 0)
         {
             continue;
         }
@@ -360,7 +361,7 @@ static int host_config_delete(void* host, const char* key)
             g_plugins.cfg_entries[j] = g_plugins.cfg_entries[j + 1];
         }
         g_plugins.cfg_count--;
-        SDL_zero(g_plugins.cfg_entries[g_plugins.cfg_count]);
+        YIA_ZERO(g_plugins.cfg_entries[g_plugins.cfg_count]);
         plugin_cfg_flush();
         return 1;
     }
@@ -376,7 +377,7 @@ static int host_config_has(void* host, const char* key)
     }
     for (int i = 0; i < g_plugins.cfg_count; i++)
     {
-        if (SDL_strcmp(g_plugins.cfg_entries[i].key, key) == 0)
+        if (yia_strcmp(g_plugins.cfg_entries[i].key, key) == 0)
         {
             return 1;
         }
@@ -588,15 +589,15 @@ static int host_get_config_int(void* host, const char* key, int fallback)
     {
         return fallback;
     }
-    if (SDL_strcasecmp(key, "window_width") == 0) return config->window_width;
-    if (SDL_strcasecmp(key, "window_height") == 0) return config->window_height;
-    if (SDL_strcasecmp(key, "fft_size") == 0) return config->fft_size;
-    if (SDL_strcasecmp(key, "spectrum_bars") == 0) return config->spectrum_bar_count;
-    if (SDL_strcasecmp(key, "font_size_title") == 0) return config->font_size_title;
-    if (SDL_strcasecmp(key, "font_size_info") == 0) return config->font_size_info;
-    if (SDL_strcasecmp(key, "font_size_toast") == 0) return config->font_size_toast;
-    if (SDL_strcasecmp(key, "font_size_list") == 0) return config->font_size_list;
-    if (SDL_strcasecmp(key, "vsync") == 0) return config->vsync_enabled;
+    if (yia_strcasecmp(key, "window_width") == 0) return config->window_width;
+    if (yia_strcasecmp(key, "window_height") == 0) return config->window_height;
+    if (yia_strcasecmp(key, "fft_size") == 0) return config->fft_size;
+    if (yia_strcasecmp(key, "spectrum_bars") == 0) return config->spectrum_bar_count;
+    if (yia_strcasecmp(key, "font_size_title") == 0) return config->font_size_title;
+    if (yia_strcasecmp(key, "font_size_info") == 0) return config->font_size_info;
+    if (yia_strcasecmp(key, "font_size_toast") == 0) return config->font_size_toast;
+    if (yia_strcasecmp(key, "font_size_list") == 0) return config->font_size_list;
+    if (yia_strcasecmp(key, "vsync") == 0) return config->vsync_enabled;
     return fallback;
 }
 
@@ -607,10 +608,10 @@ static float host_get_config_float(void* host, const char* key, float fallback)
     {
         return fallback;
     }
-    if (SDL_strcasecmp(key, "spectrum_sensitivity") == 0) return config->spectrum_sensitivity;
-    if (SDL_strcasecmp(key, "spectrum_attack") == 0) return config->spectrum_attack;
-    if (SDL_strcasecmp(key, "spectrum_release") == 0) return config->spectrum_release;
-    if (SDL_strcasecmp(key, "default_volume") == 0) return config->default_volume;
+    if (yia_strcasecmp(key, "spectrum_sensitivity") == 0) return config->spectrum_sensitivity;
+    if (yia_strcasecmp(key, "spectrum_attack") == 0) return config->spectrum_attack;
+    if (yia_strcasecmp(key, "spectrum_release") == 0) return config->spectrum_release;
+    if (yia_strcasecmp(key, "default_volume") == 0) return config->default_volume;
     return fallback;
 }
 
@@ -621,8 +622,8 @@ static const char* host_get_config_string(void* host, const char* key, const cha
     {
         return fallback;
     }
-    if (SDL_strcasecmp(key, "font_path") == 0) return config->font_path;
-    if (SDL_strcasecmp(key, "music_dir") == 0) return config->music_dir;
+    if (yia_strcasecmp(key, "font_path") == 0) return config->font_path;
+    if (yia_strcasecmp(key, "music_dir") == 0) return config->music_dir;
     return fallback;
 }
 
@@ -1419,7 +1420,7 @@ static int host_get_toast(void* host, char* out_text, int out_size, float* out_a
     }
     if (out_text != NULL && out_size > 0)
     {
-        SDL_strlcpy(out_text, app->toast_text, (size_t)out_size);
+        yia_strlcpy(out_text, app->toast_text, (size_t)out_size);
     }
     if (out_age_ratio != NULL && app->toast_total > 0.0)
     {
@@ -1679,7 +1680,7 @@ static void plugin_dir_name(const char* name, char* out, size_t cap)
     }
     if (n == 0)
     {
-        SDL_strlcpy(out, "plugin", cap);
+        yia_strlcpy(out, "plugin", cap);
         return;
     }
     out[n] = '\0';
@@ -1704,17 +1705,17 @@ static int host_get_plugin_data_dir(void* host, const char* plugin_name,
     }
 
     char dir[1024];
-    SDL_snprintf(dir, sizeof(dir), "%splugins", base);
+    yia_snprintf(dir, sizeof(dir), "%splugins", base);
     if (!utils_is_directory(dir))
     {
         SDL_CreateDirectory(dir);
     }
-    SDL_snprintf(dir, sizeof(dir), "%splugins/data", base);
+    yia_snprintf(dir, sizeof(dir), "%splugins/data", base);
     if (!utils_is_directory(dir))
     {
         SDL_CreateDirectory(dir);
     }
-    SDL_snprintf(dir, sizeof(dir), "%splugins/data/%s", base, safe);
+    yia_snprintf(dir, sizeof(dir), "%splugins/data/%s", base, safe);
     if (!utils_is_directory(dir))
     {
         SDL_CreateDirectory(dir);
@@ -1724,7 +1725,7 @@ static int host_get_plugin_data_dir(void* host, const char* plugin_name,
         return 0;
     }
 
-    SDL_snprintf(out, (size_t)out_size, "%s/", dir);
+    yia_snprintf(out, (size_t)out_size, "%s/", dir);
     return 1;
 }
 
@@ -2175,12 +2176,12 @@ static int host_register_visual_style(void* host, const char* name)
     /* 重名返回已有 id */
     for (int i = 0; i < app->plugin_style_count; i++)
     {
-        if (SDL_strcmp(app->plugin_styles[i].name, name) == 0)
+        if (yia_strcmp(app->plugin_styles[i].name, name) == 0)
         {
             return APP_VISUAL_STYLE_COUNT + i;
         }
     }
-    SDL_strlcpy(app->plugin_styles[app->plugin_style_count].name, name,
+    yia_strlcpy(app->plugin_styles[app->plugin_style_count].name, name,
                 sizeof(app->plugin_styles[app->plugin_style_count].name));
     int id = APP_VISUAL_STYLE_COUNT + app->plugin_style_count;
     app->plugin_style_count++;
@@ -2312,7 +2313,7 @@ static void host_get_ui_metrics(void* host, yia_ui_metrics_t* out)
     {
         return;
     }
-    SDL_zero(*out);
+    YIA_ZERO(*out);
 
     float w = (float)render_gpu_get_width(app->renderer);
     float h = (float)render_gpu_get_height(app->renderer);
@@ -2430,7 +2431,7 @@ static const char* host_get_favorite_path(void* host, int index)
 static yia_host_api_t build_host_api(void)
 {
     yia_host_api_t api;
-    SDL_zero(api);
+    YIA_ZERO(api);
     api.size = (uint32_t)sizeof(api);
     api.api_version = YIA_PLUGIN_API_VERSION;
 
@@ -2628,8 +2629,8 @@ static void insert_sorted(struct loaded_plugin_s* plugin)
 static void try_load_plugin(struct app_context_s* app, const char* full_path, const char* file_name)
 {
     struct loaded_plugin_s plugin;
-    SDL_zero(plugin);
-    SDL_strlcpy(plugin.file_name, file_name, sizeof(plugin.file_name));
+    YIA_ZERO(plugin);
+    yia_strlcpy(plugin.file_name, file_name, sizeof(plugin.file_name));
     plugin.enabled = 1;
 
     plugin.handle = SDL_LoadObject(full_path);
@@ -2727,7 +2728,7 @@ int plugins_loaded(void)
 
 int plugins_init(struct app_context_s* app)
 {
-    SDL_zero(g_plugins);
+    YIA_ZERO(g_plugins);
     g_plugins.app = app;
     g_plugins.host_api = build_host_api();
     plugin_cfg_load();
@@ -2740,7 +2741,7 @@ int plugins_init(struct app_context_s* app)
     }
 
     char plugins_dir[YIA_UTILS_MAX_PATH];
-    SDL_snprintf(plugins_dir, sizeof(plugins_dir), "%splugins", base_path);
+    yia_snprintf(plugins_dir, sizeof(plugins_dir), "%splugins", base_path);
 
     /* 白名单 plugins/plugins.list（可选）：每行一个 DLL 文件名，# 注释。
        存在时仅加载列出的插件；不存在时加载目录内全部 DLL。
@@ -2748,21 +2749,21 @@ int plugins_init(struct app_context_s* app)
        plugins.list 无需（也不应）列出它。
        （独立于 plugins.cfg —— 那是插件共享配置的存储，勿混用） */
     char cfg_path[YIA_UTILS_MAX_PATH];
-    SDL_snprintf(cfg_path, sizeof(cfg_path), "%splugins/plugins.list", base_path);
+    yia_snprintf(cfg_path, sizeof(cfg_path), "%splugins/plugins.list", base_path);
 
     char** whitelist = NULL;
     int whitelist_count = 0;
     size_t cfg_size = 0;
-    char* cfg_text = SDL_LoadFile(cfg_path, &cfg_size);
+    char* cfg_text = yia_load_file(cfg_path, &cfg_size);
     if (cfg_text != NULL)
     {
         cfg_text[cfg_size] = 0;
         char* cursor = cfg_text;
         while (*cursor != 0)
         {
-            char* line_end = SDL_strchr(cursor, '\n');
+            char* line_end = yia_strchr(cursor, '\n');
             char* token = cursor;
-            int length = line_end != NULL ? (int)(line_end - cursor) : (int)SDL_strlen(cursor);
+            int length = line_end != NULL ? (int)(line_end - cursor) : (int)yia_strlen(cursor);
             while (length > 0 && (token[length - 1] == '\r' || token[length - 1] == ' '))
             {
                 length--;
@@ -2778,7 +2779,7 @@ int plugins_init(struct app_context_s* app)
                 char* copy = yia_malloc((size_t)length + 1);
                 if (copy != NULL)
                 {
-                    SDL_memcpy(copy, token, (size_t)length);
+                    yia_memcpy(copy, token, (size_t)length);
                     copy[length] = 0;
                     char** grown = (char**)yia_realloc(whitelist,
                                                        (size_t)(whitelist_count + 1) * sizeof(char*));
@@ -2796,7 +2797,7 @@ int plugins_init(struct app_context_s* app)
             }
             cursor = line_end != NULL ? line_end + 1 : NULL;
         }
-        SDL_free(cfg_text);
+        yia_free_platform(cfg_text);
     }
     if (whitelist_count > 0)
     {
@@ -2817,7 +2818,7 @@ int plugins_init(struct app_context_s* app)
 
     for (int i = 0; i < count; i++)
     {
-        int is_builtin_ui = SDL_strcasecmp(names[i], YIA_BUILTIN_UI_FILE) == 0;
+        int is_builtin_ui = yia_strcasecmp(names[i], YIA_BUILTIN_UI_FILE) == 0;
         if (!app->config.builtin_ui && is_builtin_ui)
         {
             LOG_INFO("plugin: %s 按配置跳过（builtin_ui = 0）", YIA_BUILTIN_UI_FILE);
@@ -2829,7 +2830,7 @@ int plugins_init(struct app_context_s* app)
             int allowed = is_builtin_ui;
             for (int w = 0; !allowed && w < whitelist_count; w++)
             {
-                if (SDL_strcasecmp(whitelist[w], names[i]) == 0)
+                if (yia_strcasecmp(whitelist[w], names[i]) == 0)
                 {
                     allowed = 1;
                     break;
@@ -2845,7 +2846,7 @@ int plugins_init(struct app_context_s* app)
         utils_join_path(plugins_dir, names[i], full_path, sizeof(full_path));
         try_load_plugin(app, full_path, names[i]);
     }
-    SDL_free(names);
+    yia_free_platform(names);
     for (int i = 0; i < whitelist_count; i++)
     {
         yia_free(whitelist[i]);
@@ -2885,7 +2886,7 @@ void plugins_shutdown(struct app_context_s* app)
             SDL_UnloadObject(plugin->handle);
         }
     }
-    SDL_zero(g_plugins);
+    YIA_ZERO(g_plugins);
 }
 
 /* ---------- 回调分发 ---------- */

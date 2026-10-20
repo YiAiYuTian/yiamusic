@@ -1,4 +1,5 @@
 #include "utils/utils.h"
+#include "utils/std.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
@@ -6,6 +7,7 @@
 #endif
 #include <windows.h>
 #endif
+#include "utils/hash.h"
 #include "utils/logger.h"
 #include "utils/memory.h"
 
@@ -100,7 +102,7 @@ void utils_utf8_prefix(const char* src, int max_chars, char* dst, int dst_size)
         {
             break;
         }
-        SDL_memcpy(dst + used, cursor, (size_t)length);
+        yia_memcpy(dst + used, cursor, (size_t)length);
         used += length;
         cursor += length;
         chars++;
@@ -122,11 +124,11 @@ void utils_format_time(double seconds, char* buffer, int buffer_size)
 
     if (hours > 0)
     {
-        SDL_snprintf(buffer, (size_t)buffer_size, "%d:%02d:%02d", hours, minutes, secs);
+        yia_snprintf(buffer, (size_t)buffer_size, "%d:%02d:%02d", hours, minutes, secs);
     }
     else
     {
-        SDL_snprintf(buffer, (size_t)buffer_size, "%d:%02d", minutes, secs);
+        yia_snprintf(buffer, (size_t)buffer_size, "%d:%02d", minutes, secs);
     }
 }
 
@@ -154,7 +156,7 @@ void utils_basename_no_ext(const char* path, char* buffer, int buffer_size)
         cursor++;
     }
 
-    int length = (int)SDL_strlen(base);
+    int length = (int)yia_strlen(base);
     int cut = length;
     int i;
 
@@ -171,13 +173,13 @@ void utils_basename_no_ext(const char* path, char* buffer, int buffer_size)
     {
         cut = buffer_size - 1;
     }
-    SDL_memcpy(buffer, base, (size_t)cut);
+    yia_memcpy(buffer, base, (size_t)cut);
     buffer[cut] = '\0';
 }
 
 int utils_path_is_audio(const char* path)
 {
-    int length = (int)SDL_strlen(path);
+    int length = (int)yia_strlen(path);
     if (length < 4)
     {
         return 0;
@@ -185,8 +187,8 @@ int utils_path_is_audio(const char* path)
 
     for (int i = 0; i < AUDIO_EXTENSION_COUNT; i++)
     {
-        int ext_length = (int)SDL_strlen(audio_extensions[i]);
-        if (length >= ext_length && SDL_strcasecmp(path + length - ext_length, audio_extensions[i]) == 0)
+        int ext_length = (int)yia_strlen(audio_extensions[i]);
+        if (length >= ext_length && yia_strcasecmp(path + length - ext_length, audio_extensions[i]) == 0)
         {
             return 1;
         }
@@ -200,8 +202,8 @@ int utils_path_is_m3u8(const char* path)
     {
         return 0;
     }
-    int length = (int)SDL_strlen(path);
-    return length >= 5 && SDL_strcasecmp(path + length - 5, ".m3u8") == 0;
+    int length = (int)yia_strlen(path);
+    return length >= 5 && yia_strcasecmp(path + length - 5, ".m3u8") == 0;
 }
 
 void utils_free_path_list(char** paths, int count)
@@ -219,15 +221,15 @@ void utils_free_path_list(char** paths, int count)
 
 void utils_join_path(const char* directory, const char* name, char* buffer, int buffer_size)
 {
-    int length = (int)SDL_strlen(directory);
+    int length = (int)yia_strlen(directory);
 
     if (length > 0 && directory[length - 1] != '/' && directory[length - 1] != '\\')
     {
-        SDL_snprintf(buffer, (size_t)buffer_size, "%s/%s", directory, name);
+        yia_snprintf(buffer, (size_t)buffer_size, "%s/%s", directory, name);
     }
     else
     {
-        SDL_snprintf(buffer, (size_t)buffer_size, "%s%s", directory, name);
+        yia_snprintf(buffer, (size_t)buffer_size, "%s%s", directory, name);
     }
 }
 
@@ -236,7 +238,7 @@ static int path_list_contains(char** paths, int count, const char* path)
 {
     for (int i = 0; i < count; i++)
     {
-        if (SDL_strcmp(paths[i], path) == 0)
+        if (yia_strcmp(paths[i], path) == 0)
         {
             return 1;
         }
@@ -272,8 +274,8 @@ int utils_is_url(const char* path)
     {
         return 0;
     }
-    return (SDL_strncasecmp(path, "http://", 7) == 0 ||
-            SDL_strncasecmp(path, "https://", 8) == 0);
+    return (yia_strncasecmp(path, "http://", 7) == 0 ||
+            yia_strncasecmp(path, "https://", 8) == 0);
 }
 
 /* 追加一个路径到列表：URL 直接加入，本地路径走 utils_scan_path */
@@ -289,12 +291,12 @@ int utils_scan_add_path(const char* path, char*** out_paths, int* out_count)
 /* 取引号字符串（"xxx"）；成功返回引号内内容拷贝到 buffer，失败返回 0 */
 static int cue_quoted(const char* line, const char* marker, char* buffer, int buffer_size)
 {
-    const char* hit = SDL_strstr(line, marker);
+    const char* hit = yia_strstr(line, marker);
     if (hit == NULL)
     {
         return 0;
     }
-    hit += SDL_strlen(marker);
+    hit += yia_strlen(marker);
     while (*hit == ' ' || *hit == '\t')
     {
         hit++;
@@ -304,7 +306,7 @@ static int cue_quoted(const char* line, const char* marker, char* buffer, int bu
         return 0;
     }
     hit++;
-    const char* end = SDL_strchr(hit, '"');
+    const char* end = yia_strchr(hit, '"');
     if (end == NULL)
     {
         return 0;
@@ -314,7 +316,7 @@ static int cue_quoted(const char* line, const char* marker, char* buffer, int bu
     {
         length = buffer_size - 1;
     }
-    SDL_memcpy(buffer, hit, (size_t)length);
+    yia_memcpy(buffer, hit, (size_t)length);
     buffer[length] = '\0';
     return 1;
 }
@@ -322,7 +324,7 @@ static int cue_quoted(const char* line, const char* marker, char* buffer, int bu
 /* "INDEX 01 mm:ss:ff" -> 秒；失败返回 0（并输出 0） */
 static double cue_index_seconds(const char* line)
 {
-    const char* hit = SDL_strstr(line, "INDEX 01");
+    const char* hit = yia_strstr(line, "INDEX 01");
     if (hit == NULL)
     {
         return 0.0;
@@ -337,12 +339,12 @@ static double cue_index_seconds(const char* line)
 
 int utils_path_is_cue(const char* path)
 {
-    int length = (int)SDL_strlen(path);
+    int length = (int)yia_strlen(path);
     if (length < 4)
     {
         return 0;
     }
-    return (SDL_strcasecmp(path + length - 4, ".cue") == 0);
+    return (yia_strcasecmp(path + length - 4, ".cue") == 0);
 }
 
 int utils_cue_parse(const char* cue_path, struct cue_track_s** out, int* out_count)
@@ -360,26 +362,26 @@ int utils_cue_parse(const char* cue_path, struct cue_track_s** out, int* out_cou
         return -1;
     }
 
-    SDL_IOStream* io = SDL_IOFromFile(cue_path, "rb");
+    SDL_IOStream* io = yia_io_open(cue_path, "rb");
     if (io == NULL)
     {
         LOG_ERROR("utils: 无法打开 CUE %s: %s", cue_path, SDL_GetError());
         return -1;
     }
-    Sint64 file_size = SDL_GetIOSize(io);
+    Sint64 file_size = yia_io_size(io);
     if (file_size <= 0 || file_size > 4 * 1024 * 1024)
     {
-        SDL_CloseIO(io);
+        yia_io_close(io);
         return -1;
     }
     char* buffer = (char*)yia_malloc((size_t)file_size + 1);
     if (buffer == NULL)
     {
-        SDL_CloseIO(io);
+        yia_io_close(io);
         return -1;
     }
-    size_t read_bytes = SDL_ReadIO(io, buffer, (size_t)file_size);
-    SDL_CloseIO(io);
+    size_t read_bytes = yia_io_read(io, buffer, (size_t)file_size);
+    yia_io_close(io);
     buffer[read_bytes] = '\0';
 
     struct cue_track_s* tracks = NULL;
@@ -392,13 +394,13 @@ int utils_cue_parse(const char* cue_path, struct cue_track_s** out, int* out_cou
     char* line = buffer;
     while (line != NULL && *line != '\0')
     {
-        char* next = SDL_strchr(line, '\n');
+        char* next = yia_strchr(line, '\n');
         if (next != NULL)
         {
             *next = '\0';
             next++;
         }
-        int length = (int)SDL_strlen(line);
+        int length = (int)yia_strlen(line);
         while (length > 0 && (line[length - 1] == '\r' || line[length - 1] == ' ' ||
                               line[length - 1] == '\t'))
         {
@@ -414,14 +416,14 @@ int utils_cue_parse(const char* cue_path, struct cue_track_s** out, int* out_cou
                 content++;
             }
 
-            if (SDL_strncasecmp(content, "FILE", 4) == 0)
+            if (yia_strncasecmp(content, "FILE", 4) == 0)
             {
                 if (cue_quoted(content, "FILE", current_file, sizeof(current_file)) == 0)
                 {
                     current_file[0] = '\0';
                 }
             }
-            else if (SDL_strncasecmp(content, "TRACK", 5) == 0)
+            else if (yia_strncasecmp(content, "TRACK", 5) == 0)
             {
                 if (track_count >= track_capacity)
                 {
@@ -435,33 +437,33 @@ int utils_cue_parse(const char* cue_path, struct cue_track_s** out, int* out_cou
                     tracks = grown;
                     track_capacity = new_capacity;
                 }
-                SDL_zero(tracks[track_count]);
-                SDL_strlcpy(tracks[track_count].file, current_file,
+                YIA_ZERO(tracks[track_count]);
+                yia_strlcpy(tracks[track_count].file, current_file,
                             sizeof(tracks[track_count].file));
                 tracks[track_count].offset = 0.0;
                 current_index = track_count;
                 track_count++;
                 active = 0;
             }
-            else if (current_index >= 0 && SDL_strncasecmp(content, "TITLE", 5) == 0)
+            else if (current_index >= 0 && yia_strncasecmp(content, "TITLE", 5) == 0)
             {
                 char title[192];
                 if (cue_quoted(content, "TITLE", title, sizeof(title)))
                 {
-                    SDL_strlcpy(tracks[current_index].title, title,
+                    yia_strlcpy(tracks[current_index].title, title,
                                 sizeof(tracks[current_index].title));
                 }
             }
-            else if (current_index >= 0 && SDL_strncasecmp(content, "PERFORMER", 9) == 0)
+            else if (current_index >= 0 && yia_strncasecmp(content, "PERFORMER", 9) == 0)
             {
                 char performer[192];
                 if (cue_quoted(content, "PERFORMER", performer, sizeof(performer)))
                 {
-                    SDL_strlcpy(tracks[current_index].performer, performer,
+                    yia_strlcpy(tracks[current_index].performer, performer,
                                 sizeof(tracks[current_index].performer));
                 }
             }
-            else if (current_index >= 0 && SDL_strncasecmp(content, "INDEX", 5) == 0)
+            else if (current_index >= 0 && yia_strncasecmp(content, "INDEX", 5) == 0)
             {
                 double seconds = cue_index_seconds(content);
                 if (!active && seconds > 0.0)
@@ -473,7 +475,7 @@ int utils_cue_parse(const char* cue_path, struct cue_track_s** out, int* out_cou
         }
         line = next;
     }
-    SDL_free(buffer);
+    yia_free_platform(buffer);
 
     if (track_count == 0)
     {
@@ -485,47 +487,6 @@ int utils_cue_parse(const char* cue_path, struct cue_track_s** out, int* out_cou
     return 0;
 }
 
-/* ---------- 路径去重（开放寻址哈希集合） ---------- */
-
-/* FNV-1a 哈希（路径字符串） */
-static Uint32 path_hash(const char* text)
-{
-    Uint32 hash = 2166136261u;
-    while (*text != '\0')
-    {
-        hash ^= (unsigned char)*text++;
-        hash *= 16777619u;
-    }
-    return hash;
-}
-
-/* 开放寻址集合：slot 为 NULL 表示空；元素指向调用方持有的字符串副本 */
-struct path_set_s
-{
-    char** slots;
-    int mask;   /* capacity - 1 */
-};
-
-/* 已存在返回 1；否则写入 slot 并返回 0（容量按 load ≤ 0.5 预留，不会写满） */
-static int path_set_add(struct path_set_s* set, const char* path)
-{
-    Uint32 index = path_hash(path) & (Uint32)set->mask;
-    for (int probe = 0; probe <= set->mask; probe++)
-    {
-        int slot = (int)((index + (Uint32)probe) & (Uint32)set->mask);
-        if (set->slots[slot] == NULL)
-        {
-            set->slots[slot] = (char*)path;
-            return 0;
-        }
-        if (SDL_strcmp(set->slots[slot], path) == 0)
-        {
-            return 1;
-        }
-    }
-    return 1;   /* 理论不可达（load ≤ 0.5） */
-}
-
 int utils_is_directory(const char* path)
 {
     if (path == NULL || path[0] == '\0')
@@ -533,7 +494,7 @@ int utils_is_directory(const char* path)
         return 0;
     }
     SDL_PathInfo info;
-    SDL_zero(info);
+    YIA_ZERO(info);
     return SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_DIRECTORY;
 }
 
@@ -554,7 +515,7 @@ int utils_scan_path(const char* path, char*** out_paths, int* out_count)
         if (current_directory != NULL)
         {
             utils_join_path(current_directory, path, absolute, sizeof(absolute));
-            SDL_free(current_directory);
+            yia_free_platform(current_directory);
             path = absolute;
         }
     }
@@ -570,7 +531,7 @@ int utils_scan_path(const char* path, char*** out_paths, int* out_count)
 
     /* 目录不存在或不可读：SDL_GlobDirectory 会失败并打日志 */
     SDL_PathInfo path_info;
-    SDL_zero(path_info);
+    YIA_ZERO(path_info);
     if (!SDL_GetPathInfo(path, &path_info) || path_info.type != SDL_PATHTYPE_DIRECTORY)
     {
         LOG_ERROR("utils: 目录不存在，跳过扫描: %s", path);
@@ -592,16 +553,12 @@ int utils_scan_path(const char* path, char*** out_paths, int* out_count)
      * 原实现每项 O(n) 线性扫描 + 单元素 realloc，数千文件时 O(n^2) 且反复拷贝；
      * 现按 (已有 + 本次枚举) 预分配容量，去重降为期望 O(1)。 */
     int existing = *out_count;
-    int capacity = 8;
-    while (capacity < (existing + count) * 2)
-    {
-        capacity *= 2;
-    }
-    char** slots = (char**)yia_calloc((size_t)capacity, sizeof(char*));
+    yia_strmap_t* set = yia_strmap_create(existing + count);
     int grown_ok = 0;
-    if (slots != NULL && count > 0)
+    if (set != NULL && count > 0)
     {
-        char** grown = (char**)yia_realloc(*out_paths, (size_t)(existing + count) * sizeof(char*));
+        char** grown = (char**)yia_realloc(*out_paths,
+                                           (size_t)(existing + count) * sizeof(char*));
         if (grown != NULL)
         {
             *out_paths = grown;
@@ -609,15 +566,11 @@ int utils_scan_path(const char* path, char*** out_paths, int* out_count)
         }
     }
 
-    if (slots != NULL && grown_ok)
+    if (set != NULL && grown_ok)
     {
-        struct path_set_s set;
-        set.slots = slots;
-        set.mask = capacity - 1;
-
         for (int i = 0; i < existing; i++)
         {
-            path_set_add(&set, (*out_paths)[i]);
+            yia_strmap_put(set, (*out_paths)[i], (void*)1);
         }
 
         for (int n = 0; n < count; n++)
@@ -634,7 +587,7 @@ int utils_scan_path(const char* path, char*** out_paths, int* out_count)
             {
                 continue;
             }
-            if (path_set_add(&set, copy))
+            if (yia_strmap_put(set, copy, (void*)1) == 0)
             {
                 yia_free(copy);   /* 已存在，去重 */
                 continue;
@@ -646,14 +599,6 @@ int utils_scan_path(const char* path, char*** out_paths, int* out_count)
     }
     else
     {
-        /* 极端内存不足（集合或预分配失败）：回退到线性去重 + 逐项追加（原实现）。
-           注意：直接写路径仅当数组已扩容到 (existing + count) 才允许，
-           grown_ok == 0 时数组容量仍是 existing，禁止下标写入。 */
-        if (slots != NULL)
-        {
-            yia_free(slots);
-            slots = NULL;
-        }
         for (int n = 0; n < count; n++)
         {
             if (!utils_path_is_audio(names[n]))
@@ -671,12 +616,9 @@ int utils_scan_path(const char* path, char*** out_paths, int* out_count)
         }
     }
 
-    if (slots != NULL)
-    {
-        yia_free(slots);
-    }
+    yia_strmap_destroy(set);
 
-    SDL_free(names);
+    yia_free_platform(names);
 
     return added;
 }

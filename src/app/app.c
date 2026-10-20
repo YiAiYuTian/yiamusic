@@ -1,4 +1,5 @@
 #include "app/app.h"
+#include "utils/std.h"
 #include "app/theme.h"
 #include "app/track_meta.h"
 #include "app/media_keys.h"
@@ -185,7 +186,7 @@ static void load_config(struct app_context_s* app)
     const char* base_path = SDL_GetBasePath();   /* SDL 内部缓存，不可释放 */
     if (base_path != NULL)
     {
-        SDL_snprintf(ini_path, sizeof(ini_path), "%s%s", base_path, YIA_CONFIG_INI_NAME);
+        yia_snprintf(ini_path, sizeof(ini_path), "%s%s", base_path, YIA_CONFIG_INI_NAME);
         config_load_file(&app->config, ini_path);
     }
 
@@ -276,7 +277,7 @@ static int collect_initial_tracks(struct app_context_s* app, int argc, char** ar
         if (base_path != NULL)
         {
             char saved_path[YIA_UTILS_MAX_PATH];
-            SDL_snprintf(saved_path, sizeof(saved_path), "%syiamusic_playlist.m3u8", base_path);
+            yia_snprintf(saved_path, sizeof(saved_path), "%syiamusic_playlist.m3u8", base_path);
             SDL_PathInfo info;
             if (SDL_GetPathInfo(saved_path, &info) && info.type == SDL_PATHTYPE_FILE)
             {
@@ -300,7 +301,7 @@ static int collect_initial_tracks(struct app_context_s* app, int argc, char** ar
         if (base_path != NULL)
         {
             char music_dir[YIA_UTILS_MAX_PATH];
-            SDL_snprintf(music_dir, sizeof(music_dir), "%smusic", base_path);
+            yia_snprintf(music_dir, sizeof(music_dir), "%smusic", base_path);
             if (utils_is_directory(music_dir))
             {
                 append_directory_unique(app, music_dir);
@@ -333,7 +334,7 @@ static void app_push_history(struct app_context_s* app)
                                               YIA_PLAY_HISTORY_MAX
                                           : -1;
     if (newest >= 0 && app->history[newest].path != NULL &&
-        SDL_strcmp(app->history[newest].path, path) == 0)
+        yia_strcmp(app->history[newest].path, path) == 0)
     {
         app->history[newest].played_at = now;
         return;
@@ -447,15 +448,15 @@ static void set_track_metadata(struct app_context_s* app, const struct audio_dec
 
     if (title != NULL && title[0] != '\0')
     {
-        SDL_strlcpy(app->title, title, sizeof(app->title));
+        yia_strlcpy(app->title, title, sizeof(app->title));
     }
     else
     {
         utils_basename_no_ext(path, app->title, sizeof(app->title));
     }
 
-    SDL_strlcpy(app->artist, artist != NULL ? artist : "", sizeof(app->artist));
-    SDL_strlcpy(app->album, album != NULL ? album : "", sizeof(app->album));
+    yia_strlcpy(app->artist, artist != NULL ? artist : "", sizeof(app->artist));
+    yia_strlcpy(app->album, album != NULL ? album : "", sizeof(app->album));
 }
 
 /* ---------- 播放列表显示名缓存 ----------
@@ -492,18 +493,18 @@ void app_queue_remove(struct app_context_s* app, int index)
     }
     if (app->cue_offsets != NULL)
     {
-        SDL_memmove(&app->cue_offsets[index], &app->cue_offsets[index + 1],
+        yia_memmove(&app->cue_offsets[index], &app->cue_offsets[index + 1],
                     (size_t)(app->playlist_count - index - 1) * sizeof(double));
-        SDL_memmove(&app->cue_durations[index], &app->cue_durations[index + 1],
+        yia_memmove(&app->cue_durations[index], &app->cue_durations[index + 1],
                     (size_t)(app->playlist_count - index - 1) * sizeof(double));
-        SDL_memmove(&app->cue_titles[index], &app->cue_titles[index + 1],
+        yia_memmove(&app->cue_titles[index], &app->cue_titles[index + 1],
                     (size_t)(app->playlist_count - index - 1) * sizeof(char*));
     }
-    SDL_memmove(&app->playlist[index], &app->playlist[index + 1],
+    yia_memmove(&app->playlist[index], &app->playlist[index + 1],
                 (size_t)(app->playlist_count - index - 1) * sizeof(char*));
     if (index < app->playlist_names_count)
     {
-        SDL_memmove(&app->playlist_names[index], &app->playlist_names[index + 1],
+        yia_memmove(&app->playlist_names[index], &app->playlist_names[index + 1],
                     (size_t)(app->playlist_names_count - index - 1) * sizeof(char*));
     }
     app->playlist_count--;
@@ -539,21 +540,21 @@ void app_queue_move(struct app_context_s* app, int from, int to)
 
     if (from < to)
     {
-        SDL_memmove(&app->playlist[from], &app->playlist[from + 1],
+        yia_memmove(&app->playlist[from], &app->playlist[from + 1],
                     (size_t)(to - from) * sizeof(char*));
         if (from < app->playlist_names_count)
         {
-            SDL_memmove(&app->playlist_names[from], &app->playlist_names[from + 1],
+            yia_memmove(&app->playlist_names[from], &app->playlist_names[from + 1],
                         (size_t)(SDL_min(to, app->playlist_names_count - 1) - from) * sizeof(char*));
         }
     }
     else
     {
-        SDL_memmove(&app->playlist[to + 1], &app->playlist[to],
+        yia_memmove(&app->playlist[to + 1], &app->playlist[to],
                     (size_t)(from - to) * sizeof(char*));
         if (to < app->playlist_names_count)
         {
-            SDL_memmove(&app->playlist_names[to + 1], &app->playlist_names[to],
+            yia_memmove(&app->playlist_names[to + 1], &app->playlist_names[to],
                         (size_t)(SDL_min(from, app->playlist_names_count) - to - 1) * sizeof(char*));
         }
     }
@@ -638,7 +639,7 @@ void app_queue_shuffle(struct app_context_s* app)
     {
         for (int i = 0; i < app->playlist_count; i++)
         {
-            if (SDL_strcmp(app->playlist[i], current_path) == 0)
+            if (yia_strcmp(app->playlist[i], current_path) == 0)
             {
                 app->current_index = i;
                 break;
@@ -676,14 +677,14 @@ static void sync_playlist_names(struct app_context_s* app)
         char name[YIA_APP_TEXT_MAX];
         if (app->cue_titles != NULL && app->cue_titles[i] != NULL)
         {
-            SDL_strlcpy(name, app->cue_titles[i], sizeof(name));
+            yia_strlcpy(name, app->cue_titles[i], sizeof(name));
         }
         else
         {
             utils_basename_no_ext(app->playlist[i], name, sizeof(name));
             if (name[0] == '\0' && utils_is_url(app->playlist[i]))
             {
-                SDL_snprintf(name, sizeof(name), "%s", ui_text("radio"));
+                yia_snprintf(name, sizeof(name), "%s", ui_text("radio"));
             }
         }
         app->playlist_names[i] = yia_strdup(name);
@@ -799,13 +800,13 @@ static void expand_cue(struct app_context_s* app, const char* cue_path)
     /* cue 所在目录（相对路径基准） */
     char dir[YIA_UTILS_MAX_PATH];
     dir[0] = '\0';
-    int length = (int)SDL_strlen(cue_path);
+    int length = (int)yia_strlen(cue_path);
     for (int i = length - 1; i >= 0; i--)
     {
         if (cue_path[i] == '/' || cue_path[i] == '\\')
         {
             int copy = SDL_min(i + 1, (int)sizeof(dir) - 1);
-            SDL_memcpy(dir, cue_path, (size_t)copy);
+            yia_memcpy(dir, cue_path, (size_t)copy);
             dir[copy] = '\0';
             break;
         }
@@ -821,7 +822,7 @@ static void expand_cue(struct app_context_s* app, const char* cue_path)
         }
         else
         {
-            SDL_strlcpy(resolved, tracks[i].file, sizeof(resolved));
+            yia_strlcpy(resolved, tracks[i].file, sizeof(resolved));
         }
         /* 区间时长：下一轨偏移 - 本轨；末轨/异常 0=自动（用文件实际时长） */
         double duration = 0.0;
@@ -832,12 +833,12 @@ static void expand_cue(struct app_context_s* app, const char* cue_path)
         char title[400];
         if (tracks[i].performer[0] != '\0' && tracks[i].title[0] != '\0')
         {
-            SDL_snprintf(title, sizeof(title), "%s - %s",
+            yia_snprintf(title, sizeof(title), "%s - %s",
                          tracks[i].performer, tracks[i].title);
         }
         else if (tracks[i].title[0] != '\0')
         {
-            SDL_snprintf(title, sizeof(title), "%s", tracks[i].title);
+            yia_snprintf(title, sizeof(title), "%s", tracks[i].title);
         }
         else
         {
@@ -964,11 +965,11 @@ static void update_window_title(const struct app_context_s* app)
     char window_title[512];
     if (app->title[0] != '\0')
     {
-        SDL_snprintf(window_title, sizeof(window_title), "yiamusic · %s", app->title);
+        yia_snprintf(window_title, sizeof(window_title), "yiamusic · %s", app->title);
     }
     else
     {
-        SDL_snprintf(window_title, sizeof(window_title), "yiamusic");
+        yia_snprintf(window_title, sizeof(window_title), "yiamusic");
     }
     SDL_SetWindowTitle(app->window, window_title);
 }
@@ -1087,7 +1088,7 @@ static void refresh_album_art(struct app_context_s* app, const struct audio_deco
         unsigned char* copy = (unsigned char*)yia_malloc(bytes);
         if (copy != NULL)
         {
-            SDL_memcpy(copy, rgba, bytes);
+            yia_memcpy(copy, rgba, bytes);
             app->album_pending_rgba = copy;
             app->album_pending_w = art_w;
             app->album_pending_h = art_h;
@@ -1173,12 +1174,12 @@ static void app_save_playlist(struct app_context_s* app)
         return;
     }
     char save_path[YIA_UTILS_MAX_PATH];
-    SDL_snprintf(save_path, sizeof(save_path), "%syiamusic_playlist.m3u8", base_path);
+    yia_snprintf(save_path, sizeof(save_path), "%syiamusic_playlist.m3u8", base_path);
     char tmp_path[YIA_UTILS_MAX_PATH];
-    SDL_snprintf(tmp_path, sizeof(tmp_path), "%syiamusic_playlist.m3u8.tmp", base_path);
+    yia_snprintf(tmp_path, sizeof(tmp_path), "%syiamusic_playlist.m3u8.tmp", base_path);
 
     /* 原子写：先写临时文件再改名，避免崩溃/断电留下半截清单 */
-    SDL_IOStream* io = SDL_IOFromFile(tmp_path, "w");
+    SDL_IOStream* io = yia_io_open(tmp_path, "w");
     if (io == NULL)
     {
         LOG_ERROR("app: 保存播放列表失败: %s", SDL_GetError());
@@ -1186,7 +1187,7 @@ static void app_save_playlist(struct app_context_s* app)
         app_show_toast(app, ui_text("toast_save_failed"));
         return;
     }
-    SDL_WriteIO(io, "#EXTM3U\n", 8);
+    yia_io_write(io, "#EXTM3U\n", 8);
     int unique_count = 0;
     for (int i = 0; i < app->playlist_count; i++)
     {
@@ -1211,22 +1212,22 @@ static void app_save_playlist(struct app_context_s* app)
             char meta_line[YIA_UTILS_MAX_PATH + 480];
             const char* cue_title = (app->cue_titles != NULL && app->cue_titles[i] != NULL)
                                         ? app->cue_titles[i] : "";
-            SDL_snprintf(meta_line, sizeof(meta_line), "#YIA-OFFSET:%.2f:%.2f:%s\n",
+            yia_snprintf(meta_line, sizeof(meta_line), "#YIA-OFFSET:%.2f:%.2f:%s\n",
                          app->cue_offsets[i], app->cue_durations[i], cue_title);
-            SDL_WriteIO(io, meta_line, SDL_strlen(meta_line));
+            yia_io_write(io, meta_line, yia_strlen(meta_line));
         }
-        int written = SDL_snprintf(line, sizeof(line), "#EXTINF:-1,%s\n%s\n", name, app->playlist[i]);
+        int written = yia_snprintf(line, sizeof(line), "#EXTINF:-1,%s\n%s\n", name, app->playlist[i]);
         if (written > 0)
         {
-            SDL_WriteIO(io, line, (size_t)written);
+            yia_io_write(io, line, (size_t)written);
             unique_count++;
         }
     }
-    SDL_CloseIO(io);
-    if (!SDL_RenamePath(tmp_path, save_path))
+    yia_io_close(io);
+    if (!yia_path_rename(tmp_path, save_path))
     {
         LOG_ERROR("app: 播放列表改名失败: %s", SDL_GetError());
-        SDL_RemovePath(tmp_path);   /* 清理残留临时文件 */
+        yia_path_remove(tmp_path);   /* 清理残留临时文件 */
 
         app_show_toast(app, ui_text("toast_save_failed"));
         return;
@@ -1312,7 +1313,7 @@ static void app_add_m3u8(struct app_context_s* app, const char* m3u8_path)
     {
         return;
     }
-    SDL_IOStream* io = SDL_IOFromFile(m3u8_path, "rb");
+    SDL_IOStream* io = yia_io_open(m3u8_path, "rb");
     if (io == NULL)
     {
         LOG_ERROR("app: 无法打开播放列表 %s: %s", m3u8_path, SDL_GetError());
@@ -1320,29 +1321,29 @@ static void app_add_m3u8(struct app_context_s* app, const char* m3u8_path)
         app_show_toast(app, ui_text("toast_open_playlist_failed"));
         return;
     }
-    Sint64 file_size = SDL_GetIOSize(io);
+    Sint64 file_size = yia_io_size(io);
     if (file_size <= 0 || file_size > 4 * 1024 * 1024)
     {
-        SDL_CloseIO(io);
+        yia_io_close(io);
         app_show_toast(app, ui_text("toast_playlist_invalid"));
         return;
     }
     char* buffer = (char*)yia_malloc((size_t)file_size + 1);
     if (buffer == NULL)
     {
-        SDL_CloseIO(io);
+        yia_io_close(io);
         app_show_toast(app, ui_text("toast_oom"));
         return;
     }
-    size_t read_bytes = SDL_ReadIO(io, buffer, (size_t)file_size);
-    SDL_CloseIO(io);
+    size_t read_bytes = yia_io_read(io, buffer, (size_t)file_size);
+    yia_io_close(io);
     buffer[read_bytes] = '\0';
 
     /* 提取 m3u8 所在目录（相对路径的基准） */
     char dir[YIA_UTILS_MAX_PATH];
     dir[0] = '\0';
     {
-        int length = (int)SDL_strlen(m3u8_path);
+        int length = (int)yia_strlen(m3u8_path);
         int last_slash = -1;
         for (int i = length - 1; i >= 0; i--)
         {
@@ -1355,7 +1356,7 @@ static void app_add_m3u8(struct app_context_s* app, const char* m3u8_path)
         if (last_slash >= 0)
         {
             int copy = SDL_min(last_slash + 1, (int)sizeof(dir) - 1);
-            SDL_memcpy(dir, m3u8_path, (size_t)copy);
+            yia_memcpy(dir, m3u8_path, (size_t)copy);
             dir[copy] = '\0';
         }
     }
@@ -1376,28 +1377,28 @@ static void app_add_m3u8(struct app_context_s* app, const char* m3u8_path)
     char* line = buffer;
     while (line != NULL && *line != '\0')
     {
-        char* next = SDL_strchr(line, '\n');
+        char* next = yia_strchr(line, '\n');
         if (next != NULL)
         {
             *next = '\0';
             next++;
         }
-        int length = (int)SDL_strlen(line);
+        int length = (int)yia_strlen(line);
         while (length > 0 && (line[length - 1] == '\r' || line[length - 1] == ' ' || line[length - 1] == '\t'))
         {
             line[--length] = '\0';
         }
-        if (length > 0 && SDL_strncmp(line, "#YIA-OFFSET:", 12) == 0)
+        if (length > 0 && yia_strncmp(line, "#YIA-OFFSET:", 12) == 0)
         {
             /* 恢复 CUE 分轨元数据：offset:duration:title */
             char* p = line + 12;
-            char* colon1 = SDL_strchr(p, ':');
-            char* colon2 = colon1 != NULL ? SDL_strchr(colon1 + 1, ':') : NULL;
+            char* colon1 = yia_strchr(p, ':');
+            char* colon2 = colon1 != NULL ? yia_strchr(colon1 + 1, ':') : NULL;
             if (colon1 != NULL && colon2 != NULL)
             {
                 pending_offset = SDL_atof(p);
                 pending_duration = SDL_atof(colon1 + 1);
-                SDL_strlcpy(pending_title, colon2 + 1, sizeof(pending_title));
+                yia_strlcpy(pending_title, colon2 + 1, sizeof(pending_title));
             }
         }
         else if (length > 0 && line[0] != '#')
@@ -1407,7 +1408,7 @@ static void app_add_m3u8(struct app_context_s* app, const char* m3u8_path)
             char resolved[YIA_UTILS_MAX_PATH];
             if (is_absolute)
             {
-                SDL_strlcpy(resolved, line, sizeof(resolved));
+                yia_strlcpy(resolved, line, sizeof(resolved));
             }
             else if (dir[0] != '\0')
             {
@@ -1415,7 +1416,7 @@ static void app_add_m3u8(struct app_context_s* app, const char* m3u8_path)
             }
             else
             {
-                SDL_strlcpy(resolved, line, sizeof(resolved));
+                yia_strlcpy(resolved, line, sizeof(resolved));
             }
             if (utils_path_is_audio(resolved))
             {
@@ -1473,7 +1474,7 @@ static void app_add_m3u8(struct app_context_s* app, const char* m3u8_path)
         }
         line = next;
     }
-    SDL_free(buffer);
+    yia_free_platform(buffer);
 
     if (found_count > 0)
     {
@@ -1657,20 +1658,20 @@ static void favorites_save(const struct app_context_s* app)
         return;
     }
     char favorites_path[YIA_UTILS_MAX_PATH];
-    SDL_snprintf(favorites_path, sizeof(favorites_path), "%syiamusic.favorites", base_path);
+    yia_snprintf(favorites_path, sizeof(favorites_path), "%syiamusic.favorites", base_path);
 
-    SDL_IOStream* io = SDL_IOFromFile(favorites_path, "w");
+    SDL_IOStream* io = yia_io_open(favorites_path, "w");
     if (io == NULL)
     {
         return;
     }
     for (int i = 0; i < app->favorites_count; i++)
     {
-        size_t length = SDL_strlen(app->favorites[i]);
-        SDL_WriteIO(io, app->favorites[i], length);
-        SDL_WriteIO(io, "\n", 1);
+        size_t length = yia_strlen(app->favorites[i]);
+        yia_io_write(io, app->favorites[i], length);
+        yia_io_write(io, "\n", 1);
     }
-    SDL_CloseIO(io);
+    yia_io_close(io);
 }
 
 static void favorites_load(struct app_context_s* app)
@@ -1681,10 +1682,10 @@ static void favorites_load(struct app_context_s* app)
         return;
     }
     char favorites_path[YIA_UTILS_MAX_PATH];
-    SDL_snprintf(favorites_path, sizeof(favorites_path), "%syiamusic.favorites", base_path);
+    yia_snprintf(favorites_path, sizeof(favorites_path), "%syiamusic.favorites", base_path);
 
     size_t size = 0;
-    char* text = SDL_LoadFile(favorites_path, &size);
+    char* text = yia_load_file(favorites_path, &size);
     if (text == NULL)
     {
         return;
@@ -1694,8 +1695,8 @@ static void favorites_load(struct app_context_s* app)
     char* cursor = text;
     while (*cursor != '\0')
     {
-        char* line_end = SDL_strchr(cursor, '\n');
-        int length = line_end != NULL ? (int)(line_end - cursor) : (int)SDL_strlen(cursor);
+        char* line_end = yia_strchr(cursor, '\n');
+        int length = line_end != NULL ? (int)(line_end - cursor) : (int)yia_strlen(cursor);
         while (length > 0 && (cursor[length - 1] == '\r' || cursor[length - 1] == ' '))
         {
             length--;
@@ -1705,7 +1706,7 @@ static void favorites_load(struct app_context_s* app)
             char* copy = yia_malloc((size_t)length + 1);
             if (copy != NULL)
             {
-                SDL_memcpy(copy, cursor, (size_t)length);
+                yia_memcpy(copy, cursor, (size_t)length);
                 copy[length] = 0;
                 char** grown = (char**)yia_realloc(app->favorites,
                                                    (size_t)(app->favorites_count + 1) * sizeof(char*));
@@ -1723,7 +1724,7 @@ static void favorites_load(struct app_context_s* app)
         }
         cursor = line_end != NULL ? line_end + 1 : NULL;
     }
-    SDL_free(text);
+    yia_free_platform(text);
 
     if (app->favorites_count > 0)
     {
@@ -1739,7 +1740,7 @@ int app_is_favorite(const struct app_context_s* app, int index)
     }
     for (int i = 0; i < app->favorites_count; i++)
     {
-        if (SDL_strcmp(app->favorites[i], app->playlist[index]) == 0)
+        if (yia_strcmp(app->favorites[i], app->playlist[index]) == 0)
         {
             return 1;
         }
@@ -1757,7 +1758,7 @@ void app_toggle_favorite_index(struct app_context_s* app, int index)
     int found = -1;
     for (int i = 0; i < app->favorites_count; i++)
     {
-        if (SDL_strcmp(app->favorites[i], path) == 0)
+        if (yia_strcmp(app->favorites[i], path) == 0)
         {
             found = i;
             break;
@@ -1767,7 +1768,7 @@ void app_toggle_favorite_index(struct app_context_s* app, int index)
     if (found >= 0)
     {
         yia_free(app->favorites[found]);
-        SDL_memmove(&app->favorites[found], &app->favorites[found + 1],
+        yia_memmove(&app->favorites[found], &app->favorites[found + 1],
                     (size_t)(app->favorites_count - found - 1) * sizeof(char*));
         app->favorites_count--;
         favorites_save(app);
@@ -2075,7 +2076,7 @@ void app_cycle_visual_style(struct app_context_s* app)
     if (next >= APP_VISUAL_STYLE_COUNT && next < APP_VISUAL_STYLE_COUNT + app->plugin_style_count)
     {
         char msg[96];
-        SDL_snprintf(msg, sizeof(msg), ui_text("toast_effect_plugin"),
+        yia_snprintf(msg, sizeof(msg), ui_text("toast_effect_plugin"),
                      app->plugin_styles[next - APP_VISUAL_STYLE_COUNT].name);
         app_show_toast(app, "%s", msg);
     }
@@ -2130,25 +2131,25 @@ void app_toggle_mute(struct app_context_s* app)
 
 static char* eq_presets_read_all(const char* path, size_t* out_len)
 {
-    SDL_IOStream* io = SDL_IOFromFile(path, "rb");
+    SDL_IOStream* io = yia_io_open(path, "rb");
     if (io == NULL)
     {
         return NULL;
     }
-    Sint64 size = SDL_GetIOSize(io);
+    Sint64 size = yia_io_size(io);
     if (size <= 0 || size > (Sint64)(1 << 20))
     {
-        SDL_CloseIO(io);
+        yia_io_close(io);
         return NULL;
     }
     char* data = (char*)yia_malloc((size_t)size + 2);
     if (data == NULL)
     {
-        SDL_CloseIO(io);
+        yia_io_close(io);
         return NULL;
     }
-    size_t got = (size_t)SDL_ReadIO(io, data, (size_t)size);
-    SDL_CloseIO(io);
+    size_t got = (size_t)yia_io_read(io, data, (size_t)size);
+    yia_io_close(io);
     data[got] = '\0';
     data[got + 1] = '\0';
     if (out_len != NULL)
@@ -2184,7 +2185,7 @@ static void eq_presets_path(struct app_context_s* app, char* out, size_t out_siz
         out[0] = '\0';
         return;
     }
-    SDL_snprintf(out, out_size, "%seq_presets.cfg", base);
+    yia_snprintf(out, out_size, "%seq_presets.cfg", base);
 }
 
 static void app_seed_eq_presets(void)
@@ -2195,11 +2196,11 @@ static void app_seed_eq_presets(void)
         return;
     }
     char path[1024];
-    SDL_snprintf(path, sizeof(path), "%seq_presets.cfg", base);
-    SDL_IOStream* existing = SDL_IOFromFile(path, "rb");
+    yia_snprintf(path, sizeof(path), "%seq_presets.cfg", base);
+    SDL_IOStream* existing = yia_io_open(path, "rb");
     if (existing != NULL)
     {
-        SDL_CloseIO(existing);
+        yia_io_close(existing);
         return;
     }
     /* 首次运行写入 5 个内置预设（格式：name|g0..g9|preamp，每行一个） */
@@ -2209,11 +2210,11 @@ static void app_seed_eq_presets(void)
         "摇滚|4|3|1|-1|-2|-1|1|2|3|4|1.0\n"
         "人声|-2|-1|1|3|4|4|2|0|-1|-2|1.0\n"
         "夜间|2|2|1|0|0|-1|-2|-3|-3|-4|1.0\n";
-    SDL_IOStream* io = SDL_IOFromFile(path, "wb");
+    SDL_IOStream* io = yia_io_open(path, "wb");
     if (io != NULL)
     {
-        SDL_WriteIO(io, preset_text, sizeof(preset_text) - 1);
-        SDL_CloseIO(io);
+        yia_io_write(io, preset_text, sizeof(preset_text) - 1);
+        yia_io_close(io);
         LOG_INFO("app: 已写入内置 EQ 预设 5 个");
     }
 }
@@ -2229,12 +2230,12 @@ int app_eq_preset_save(struct app_context_s* app, const char* name)
     audio_player_get_eq_gain(app->player, gain, &preamp);
 
     char line[512];
-    int off = SDL_snprintf(line, sizeof(line), "%s", name);
+    int off = yia_snprintf(line, sizeof(line), "%s", name);
     for (int i = 0; i < YIA_EQ_BAND_COUNT; i++)
     {
-        off += SDL_snprintf(line + off, sizeof(line) - (size_t)off, "|%.2f", gain[i]);
+        off += yia_snprintf(line + off, sizeof(line) - (size_t)off, "|%.2f", gain[i]);
     }
-    SDL_snprintf(line + off, sizeof(line) - (size_t)off, "|%.2f\n", preamp);
+    yia_snprintf(line + off, sizeof(line) - (size_t)off, "|%.2f\n", preamp);
 
     char path[YIA_UTILS_MAX_PATH];
     eq_presets_path(app, path, sizeof(path));
@@ -2246,7 +2247,7 @@ int app_eq_preset_save(struct app_context_s* app, const char* name)
     /* 读旧文件，替换同名行（无则追加） */
     size_t len = 0;
     char* old = eq_presets_read_all(path, &len);
-    size_t new_len = len + SDL_strlen(line) + 1;
+    size_t new_len = len + yia_strlen(line) + 1;
     char* data = (char*)yia_malloc(new_len + 2);
     if (data == NULL)
     {
@@ -2256,17 +2257,17 @@ int app_eq_preset_save(struct app_context_s* app, const char* name)
     size_t pos = 0;
     if (old != NULL)
     {
-        size_t line_len = SDL_strlen(line);
+        size_t line_len = yia_strlen(line);
         char* src = old;
         int replaced = 0;
         while (src < old + len)
         {
-            char* nl = SDL_strchr(src, '\n');
+            char* nl = yia_strchr(src, '\n');
             size_t seg = (nl != NULL) ? (size_t)(nl - src) : (size_t)(old + len - src);
-            int is_match = (seg == line_len - 1) && SDL_strncmp(src, line, seg) == 0;
+            int is_match = (seg == line_len - 1) && yia_strncmp(src, line, seg) == 0;
             if (!is_match)
             {
-                SDL_memcpy(data + pos, src, seg);
+                yia_memcpy(data + pos, src, seg);
                 pos += seg;
                 if (nl != NULL)
                 {
@@ -2292,18 +2293,18 @@ int app_eq_preset_save(struct app_context_s* app, const char* name)
         }
         yia_free(old);
     }
-    SDL_memcpy(data + pos, line, SDL_strlen(line));
-    pos += SDL_strlen(line);
+    yia_memcpy(data + pos, line, yia_strlen(line));
+    pos += yia_strlen(line);
     data[pos] = '\0';
 
-    SDL_IOStream* io = SDL_IOFromFile(path, "wb");
+    SDL_IOStream* io = yia_io_open(path, "wb");
     if (io == NULL)
     {
         yia_free(data);
         return 0;
     }
-    SDL_WriteIO(io, data, pos);
-    SDL_CloseIO(io);
+    yia_io_write(io, data, pos);
+    yia_io_close(io);
     yia_free(data);
     return 1;
 }
@@ -2322,16 +2323,16 @@ int app_eq_preset_load(struct app_context_s* app, const char* name)
     {
         return 0;
     }
-    size_t name_len = SDL_strlen(name);
+    size_t name_len = yia_strlen(name);
     float gain[YIA_EQ_BAND_COUNT] = { 0.0f };
     float preamp = 0.0f;
     int found = 0;
     char* src = data;
     while (src < data + len)
     {
-        char* nl = SDL_strchr(src, '\n');
+        char* nl = yia_strchr(src, '\n');
         size_t seg = (nl != NULL) ? (size_t)(nl - src) : (size_t)(data + len - src);
-        if (seg > name_len && SDL_strncmp(src, name, name_len) == 0 && src[name_len] == '|')
+        if (seg > name_len && yia_strncmp(src, name, name_len) == 0 && src[name_len] == '|')
         {
             const char* p = src + name_len + 1;
             for (int i = 0; i < YIA_EQ_BAND_COUNT; i++)
@@ -2381,7 +2382,7 @@ int app_eq_preset_count(struct app_context_s* app)
     char* src = data;
     while (src < data + len)
     {
-        char* nl = SDL_strchr(src, '\n');
+        char* nl = yia_strchr(src, '\n');
         size_t seg = (nl != NULL) ? (size_t)(nl - src) : (size_t)(data + len - src);
         if (seg > 0 && src[0] != '\n')
         {
@@ -2414,7 +2415,7 @@ const char* app_eq_preset_name(struct app_context_s* app, int index)
     char* src = data;
     while (src < data + len)
     {
-        char* nl = SDL_strchr(src, '\n');
+        char* nl = yia_strchr(src, '\n');
         size_t seg = (nl != NULL) ? (size_t)(nl - src) : (size_t)(data + len - src);
         if (seg > 0 && src[0] != '\n')
         {
@@ -2433,7 +2434,7 @@ const char* app_eq_preset_name(struct app_context_s* app, int index)
                 if (current == index)
                 {
                     slot = (slot + 1) % 2;
-                    SDL_memcpy(names[slot], src, name_len);
+                    yia_memcpy(names[slot], src, name_len);
                     names[slot][name_len] = '\0';
                     yia_free(data);
                     return names[slot];
@@ -2850,7 +2851,7 @@ void app_run(struct app_context_s* app)
                 {
                     if (event.key.key == SDLK_BACKSPACE && app->text_input_buf_ptr != NULL)
                     {
-                        int len = (int)SDL_strlen(app->text_input_buf_ptr);
+                        int len = (int)yia_strlen(app->text_input_buf_ptr);
                         if (len > 0)
                         {
                             len--;
@@ -2966,16 +2967,16 @@ void app_run(struct app_context_s* app)
                 if (app->text_input_active && app->text_input_buf_ptr != NULL &&
                     app->text_input_buf_cap > 1)
                 {
-                    int cur = (int)SDL_strlen(app->text_input_buf_ptr);
+                    int cur = (int)yia_strlen(app->text_input_buf_ptr);
                     int remain = app->text_input_buf_cap - cur - 1;
                     if (remain > 0)
                     {
-                        int len = (int)SDL_strlen(event.text.text);
+                        int len = (int)yia_strlen(event.text.text);
                         if (len > remain)
                         {
                             len = remain;
                         }
-                        SDL_memcpy(app->text_input_buf_ptr + cur, event.text.text, (size_t)len);
+                        yia_memcpy(app->text_input_buf_ptr + cur, event.text.text, (size_t)len);
                         app->text_input_buf_ptr[cur + len] = '\0';
                     }
                 }

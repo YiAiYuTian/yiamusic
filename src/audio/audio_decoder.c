@@ -1,4 +1,5 @@
 #include "audio/audio_decoder.h"
+#include "utils/std.h"
 #include "utils/utils.h"
 #include "utils/memory.h"
 #include "utils/logger.h"
@@ -43,7 +44,7 @@ struct audio_decoder_s
 
 static int avio_read_packet(void* opaque, uint8_t* buffer, int buffer_size)
 {
-    int read_bytes = (int)SDL_ReadIO((SDL_IOStream*)opaque, buffer, (size_t)buffer_size);
+    int read_bytes = (int)yia_io_read((SDL_IOStream*)opaque, buffer, (size_t)buffer_size);
     return read_bytes > 0 ? read_bytes : AVERROR_EOF;
 }
 
@@ -56,21 +57,21 @@ static int64_t avio_seek_packet(void* opaque, int64_t offset, int whence)
 
     if (whence == AVSEEK_SIZE)
     {
-        return (int64_t)SDL_GetIOSize(io);
+        return (int64_t)yia_io_size(io);
     }
 
     Sint64 result = 0;
     if (whence == SEEK_SET)
     {
-        result = SDL_SeekIO(io, (Sint64)offset, SDL_IO_SEEK_SET);
+        result = yia_io_seek(io, (Sint64)offset, YIA_IO_SEEK_SET);
     }
     else if (whence == SEEK_CUR)
     {
-        result = SDL_SeekIO(io, (Sint64)offset, SDL_IO_SEEK_CUR);
+        result = yia_io_seek(io, (Sint64)offset, YIA_IO_SEEK_CUR);
     }
     else if (whence == SEEK_END)
     {
-        result = SDL_SeekIO(io, (Sint64)offset, SDL_IO_SEEK_END);
+        result = yia_io_seek(io, (Sint64)offset, YIA_IO_SEEK_END);
     }
     else
     {
@@ -92,20 +93,20 @@ static void copy_metadata(char* destination, int destination_size, const AVDicti
         /* 国内播放器/抓轨工具常把 ID3/Vorbis 标签写成 GBK：非法 UTF-8 时按 GBK 转换 */
         if (utils_utf8_valid(entry->value))
         {
-            SDL_strlcpy(destination, entry->value, (size_t)destination_size);
+            yia_strlcpy(destination, entry->value, (size_t)destination_size);
         }
         else
         {
             char* converted = utils_gbk_to_utf8(entry->value);
             if (converted != NULL)
             {
-                SDL_strlcpy(destination, converted, (size_t)destination_size);
+                yia_strlcpy(destination, converted, (size_t)destination_size);
                 yia_free(converted);
                 LOG_INFO("decoder: 元数据 %s 非 UTF-8，已按 GBK 转换", key);
             }
             else
             {
-                SDL_strlcpy(destination, entry->value, (size_t)destination_size);
+                yia_strlcpy(destination, entry->value, (size_t)destination_size);
             }
         }
     }
@@ -167,7 +168,7 @@ int audio_decoder_open(struct audio_decoder_s** decoder, const char* path)
     else
     {
         /* 文件 IO 走 SDL：UTF-8 路径原生支持，绕开 FFmpeg Windows 路径编码问题 */
-        result->io = SDL_IOFromFile(path, "rb");
+        result->io = yia_io_open(path, "rb");
         if (result->io == NULL)
         {
             LOG_ERROR("decoder: 无法打开 %s (%s)", path, SDL_GetError());
@@ -459,7 +460,7 @@ void audio_decoder_close(struct audio_decoder_s** decoder)
     }
     if (target->io != NULL)
     {
-        SDL_CloseIO(target->io);
+        yia_io_close(target->io);
         target->io = NULL;
     }
     if (target->resampler != NULL)

@@ -1,4 +1,5 @@
 #include "app/media_keys.h"
+#include "utils/std.h"
 
 #include "utils/logger.h"
 
@@ -147,28 +148,28 @@ static DBusMessage* mpris_properties_get(DBusMessage* msg)
     DBusMessageIter iter;
     dbus_message_iter_init_append(reply, &iter);
 
-    if (SDL_strcmp(property, "PlaybackStatus") == 0)
+    if (yia_strcmp(property, "PlaybackStatus") == 0)
     {
         append_variant_string(&iter, g_linux_playing ? "Playing" : "Paused");
     }
-    else if (SDL_strcmp(property, "CanControl") == 0 ||
-             SDL_strcmp(property, "CanGoNext") == 0 ||
-             SDL_strcmp(property, "CanGoPrevious") == 0 ||
-             SDL_strcmp(property, "CanPlay") == 0 ||
-             SDL_strcmp(property, "CanPause") == 0 ||
-             SDL_strcmp(property, "CanSeek") == 0)
+    else if (yia_strcmp(property, "CanControl") == 0 ||
+             yia_strcmp(property, "CanGoNext") == 0 ||
+             yia_strcmp(property, "CanGoPrevious") == 0 ||
+             yia_strcmp(property, "CanPlay") == 0 ||
+             yia_strcmp(property, "CanPause") == 0 ||
+             yia_strcmp(property, "CanSeek") == 0)
     {
         append_variant_bool(&iter, TRUE);
     }
-    else if (SDL_strcmp(property, "CanQuit") == 0 || SDL_strcmp(property, "CanRaise") == 0)
+    else if (yia_strcmp(property, "CanQuit") == 0 || yia_strcmp(property, "CanRaise") == 0)
     {
         append_variant_bool(&iter, TRUE);
     }
-    else if (SDL_strcmp(property, "Identity") == 0)
+    else if (yia_strcmp(property, "Identity") == 0)
     {
         append_variant_string(&iter, "yiamusic");
     }
-    else if (SDL_strcmp(property, "DesktopEntry") == 0)
+    else if (yia_strcmp(property, "DesktopEntry") == 0)
     {
         append_variant_string(&iter, "yiamusic");
     }
@@ -194,7 +195,7 @@ static DBusMessage* mpris_properties_get_all(DBusMessage* msg)
     dbus_message_iter_init_append(reply, &iter);
     dbus_message_iter_open_container(&iter, DBUS_TYPE_ARRAY, "{sv}", &array);
 
-    if (SDL_strcmp(interface, "org.mpris.MediaPlayer2.Player") == 0)
+    if (yia_strcmp(interface, "org.mpris.MediaPlayer2.Player") == 0)
     {
         append_dict_string(&array, "PlaybackStatus", g_linux_playing ? "Playing" : "Paused");
         append_dict_bool(&array, "CanControl", TRUE);
@@ -204,7 +205,7 @@ static DBusMessage* mpris_properties_get_all(DBusMessage* msg)
         append_dict_bool(&array, "CanPause", TRUE);
         append_dict_bool(&array, "CanSeek", TRUE);
     }
-    else if (SDL_strcmp(interface, "org.mpris.MediaPlayer2") == 0)
+    else if (yia_strcmp(interface, "org.mpris.MediaPlayer2") == 0)
     {
         append_dict_string(&array, "Identity", "yiamusic");
         append_dict_string(&array, "DesktopEntry", "yiamusic");
@@ -328,7 +329,7 @@ static int mpris_init(void)
     }
 
     static DBusObjectPathVTable vtable;
-    SDL_zero(vtable);
+    YIA_ZERO(vtable);
     vtable.message_function = mpris_message;
     if (!dbus_connection_register_object_path(g_bus, "/org/mpris/MediaPlayer2", &vtable, NULL))
     {

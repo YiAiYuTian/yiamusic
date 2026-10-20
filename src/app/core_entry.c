@@ -1,4 +1,5 @@
 #include "app/app.h"
+#include "utils/std.h"
 #include "app/crash_handler.h"
 #include "app/single_instance.h"
 #include "utils/logger.h"
@@ -26,7 +27,7 @@ YIA_CORE_API int yia_core_entry(int argc, char** argv)
     if (base_path != NULL)
     {
         char log_path[1024];
-        SDL_snprintf(log_path, sizeof(log_path), "%syiamusic.log", base_path);
+        yia_snprintf(log_path, sizeof(log_path), "%syiamusic.log", base_path);
         logger_set_file_output(log_path);
     }
 #endif
@@ -36,7 +37,7 @@ YIA_CORE_API int yia_core_entry(int argc, char** argv)
     /* 诊断开关：仅用于验证 minidump 链路，正常启动不会走到这里 */
     for (int i = 1; i < argc; i++)
     {
-        if (SDL_strcmp(argv[i], "--crash-test") == 0)
+        if (yia_strcmp(argv[i], "--crash-test") == 0)
         {
             LOG_INFO("main: --crash-test 触发空指针异常（验证 minidump）");
             volatile int* crash = NULL;

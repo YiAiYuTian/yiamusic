@@ -1,12 +1,12 @@
 ﻿#include "app/track_meta.h"
 
 #include "audio/audio_decoder.h"
+#include "utils/hash.h"
 #include "utils/memory.h"
 #include "utils/utils.h"
 
 #include <SDL3/SDL.h>
 
-#define YIA_TRACK_META_BUCKETS 256
 #define YIA_TRACK_META_NAME_MAX 512
 
 struct track_meta_entry_s
@@ -20,38 +20,19 @@ struct track_meta_entry_s
     struct track_meta_entry_s* next;
 };
 
-static struct track_meta_entry_s* g_buckets[YIA_TRACK_META_BUCKETS];
-static int g_count;
-
-static unsigned int path_hash(const char* path)
-{
-    unsigned int hash = 2166136261u;
-    while (*path != '\0')
-    {
-        hash ^= (unsigned char)*path++;
-        hash *= 16777619u;
-    }
-    return hash % YIA_TRACK_META_BUCKETS;
-}
+static yia_strmap_t* g_meta;
 
 void track_meta_init(void)
 {
-    SDL_zeroa(g_buckets);
-    g_count = 0;
+    if (g_meta == NULL)
+    {
+        g_meta = yia_strmap_create(256);
+    }
 }
 
 static struct track_meta_entry_s* find_entry(const char* path)
 {
-    struct track_meta_entry_s* entry = g_buckets[path_hash(path)];
-    while (entry != NULL)
-    {
-        if (SDL_strcmp(entry->path, path) == 0)
-        {
-            return entry;
-        }
-        entry = entry->next;
-    }
-    return NULL;
+    return (struct track_meta_entry_s*)yia_strmap_get(g_meta, path);
 }
 
 static void load_entry(struct track_meta_entry_s* entry)
@@ -116,10 +97,12 @@ int track_meta_get(const char* path, struct track_meta_view_s* out)
             yia_free(entry);
             return 0;
         }
-        unsigned int bucket = path_hash(path);
-        entry->next = g_buckets[bucket];
-        g_buckets[bucket] = entry;
-        g_count++;
+        if (yia_strmap_put(g_meta, entry->path, entry) < 0)
+        {
+            yia_free(entry->path);
+            yia_free(entry);
+            return 0;
+        }
     }
 
     if (!entry->loaded)
@@ -137,22 +120,24 @@ int track_meta_get(const char* path, struct track_meta_view_s* out)
 }
 
 
+static void track_meta_free_entry(const char* key, void* value, void* user)
+{
+    (void)key;
+    (void)user;
+    struct track_meta_entry_s* entry = (struct track_meta_entry_s*)value;
+    yia_free(entry->path);
+    yia_free(entry->title);
+    yia_free(entry->artist);
+    yia_free(entry->album);
+    yia_free(entry);
+}
+
 void track_meta_shutdown(void)
 {
-    for (int i = 0; i < YIA_TRACK_META_BUCKETS; i++)
+    if (g_meta != NULL)
     {
-        struct track_meta_entry_s* entry = g_buckets[i];
-        while (entry != NULL)
-        {
-            struct track_meta_entry_s* next = entry->next;
-            yia_free(entry->path);
-            yia_free(entry->title);
-            yia_free(entry->artist);
-            yia_free(entry->album);
-            yia_free(entry);
-            entry = next;
-        }
-        g_buckets[i] = NULL;
+        yia_strmap_foreach(g_meta, track_meta_free_entry, NULL);
+        yia_strmap_destroy(g_meta);
+        g_meta = NULL;
     }
-    g_count = 0;
 }
