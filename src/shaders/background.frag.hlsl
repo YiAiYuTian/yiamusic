@@ -126,8 +126,8 @@ float4 main(PixelInput input) : SV_Target
     float vignette = 1.0f - dot(vignette_uv, vignette_uv) * 0.85f;
     color *= saturate(vignette);
 
-    // 噪点抖动，消除渐变条带
-    float noise = hash(input.position.xy + float2(frac(t) * 61.7f, frac(t) * 23.3f));
+    // 静态抖动，消除渐变条带；不能随 t 变化，否则整屏会逐帧闪烁
+    float noise = hash(input.position.xy);
     color += (noise - 0.5f) * (1.5f / 255.0f);
 
     return float4(saturate(color), 1.0f);
