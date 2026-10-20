@@ -118,7 +118,7 @@ float4 main(PixelInput input) : SV_Target
     color += float3(0.82f, 0.90f, 1.0f) * meteor * (0.7f + 0.5f * u_glow);
 
     // 底部暖色地平线微光（随能量呼吸，代替彩色极光带）
-    float glow_mask = pow(1.0f - uv.y, 2.6f);
+    float glow_mask = pow(uv.y, 2.6f);
     color += u_color_bottom * glow_mask * (0.35f + 1.1f * u_glow);
 
     // 四角暗角，视线聚焦中心
